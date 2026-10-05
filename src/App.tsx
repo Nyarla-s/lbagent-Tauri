@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import "./App.css";
+import {Button} from "@/components/ui/button.tsx";
 
 function App() {
     const [greetMsg, setGreetMsg] = useState("");
@@ -148,6 +149,26 @@ function App() {
                 </div>
             )}
 
+
+            // 使用 Tailwind 原生类名做全屏居中布局
+            <div className="flex h-screen w-full items-center justify-center bg-zinc-100 dark:bg-zinc-900">
+
+                <div className="flex flex-col gap-4 items-center">
+                    <h1 className="text-3xl font-bold text-zinc-800 dark:text-zinc-100">
+                        shadcn/ui 配置成功！
+                    </h1>
+
+                    <div className="flex gap-2">
+                        {/* 测试 shadcn 的默认按钮 */}
+                        <Button>Default Button</Button>
+
+                        {/* 测试 shadcn 的变体按钮 */}
+                        <Button variant="outline">Outline</Button>
+                        <Button variant="destructive">Delete</Button>
+                    </div>
+                </div>
+
+            </div>
             <h1 className="text-3xl font-bold text-blue-500 underline">
                 Hello Tailwind!
             </h1>
