@@ -6,8 +6,6 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
-    // 👇 添加这两行
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },
