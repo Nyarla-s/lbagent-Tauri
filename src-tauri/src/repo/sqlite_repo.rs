@@ -1091,6 +1091,62 @@ pub async fn query_sub_stock_ratings_paginated(
     ))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct LbAgentCfg {
+    pub date: String,
+    pub attribute: String,
+    pub cfg: String,
+}
+
+pub async fn insert_cfg(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+    cfg: &str,
+) -> Result<i64, sqlx::Error> {
+    let result = sqlx::query("INSERT INTO lb_agent_set_cfg (attribute, cfg) VALUES (?, ?)")
+        .bind(attribute)
+        .bind(cfg)
+        .execute(pool)
+        .await?;
+
+    Ok(result.last_insert_rowid())
+}
+
+pub async fn upsert_by_attribute(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+    new_cfg: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO lb_agent_set_cfg (attribute, cfg) VALUES (?, ?)
+        ON CONFLICT(attribute)
+        DO UPDATE SET
+            cfg = excluded.cfg,
+            date = datetime('now', 'localtime')
+        "#,
+    )
+    .bind(attribute)
+    .bind(new_cfg)
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn get_cfg_by_attribute(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+) -> Result<String, sqlx::Error> {
+    // query_scalar 专门用于查询单列，直接返回 String
+    let cfg: String = sqlx::query_scalar("SELECT cfg FROM lb_agent_set_cfg WHERE attribute = ?")
+        .bind(attribute)
+        .fetch_one(pool) // 找不到时会抛出 RowNotFound 错误
+        .await?;
+
+    Ok(cfg)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // 引用当前文件的代码
@@ -1455,8 +1511,6 @@ mod tests {
         assert_eq!(res.total_pages, 0);
     }
 
-
-
     //     query_sub_stock_ratings_paginated test -------------------------------------------------
     /// 测试 1: 仅传必传条件 (查询 AAPL 2024 Q1 的所有子指标)
     #[tokio::test]
@@ -1520,7 +1574,6 @@ mod tests {
         assert_eq!(res.items[0].sub_indicator_name, "Net Profit YoY");
         assert_eq!(res.items[1].sub_indicator_name, "Net Profit YoY");
     }
-
 
     /// 测试 4: 分页测试
     #[tokio::test]

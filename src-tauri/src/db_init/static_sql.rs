@@ -162,12 +162,24 @@ CREATE TABLE IF NOT EXISTS sub_valuation (
 
 static SUB_VALUATION_NAME: &str = "valuation_sum_row Table";
 
+static LB_AGENT_SET_CFG_NAME: &str = "lb_agent_set_cfg table";
+
+static LB_AGENT_SET_CFG: &str = r#"
+
+CREATE TABLE IF NOT EXISTS lb_agent_set_cfg (
+    attribute TEXT NOT NULL UNIQUE,
+    cfg TEXT NOT NULL,
+    date TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+"#;
+
 pub struct TableInit {
     pub table_name: &'static str,
     pub create_sql: &'static str,
 }
 
-pub static TABLES_NEEDED: [TableInit; 7] = [
+pub static TABLES_NEEDED: [TableInit; 8] = [
     TableInit {
         table_name: SQLITE_OPTION_QUOTE_REALTIME_NAME,
         create_sql: SQLITE_OPTION_QUOTE_REALTIME,
@@ -195,5 +207,9 @@ pub static TABLES_NEEDED: [TableInit; 7] = [
     TableInit {
         table_name: SUB_VALUATION_NAME,
         create_sql: SUB_VALUATION,
+    },
+    TableInit {
+        table_name: LB_AGENT_SET_CFG_NAME,
+        create_sql: LB_AGENT_SET_CFG,
     },
 ];
