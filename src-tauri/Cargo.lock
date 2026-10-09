@@ -5009,7 +5009,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs-next",
- "dotenvy",
  "env_logger",
  "log",
  "longbridge",

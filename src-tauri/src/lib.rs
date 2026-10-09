@@ -51,8 +51,7 @@ pub fn run() {
             set_market,
             lb_auth,
             list_llm_by_provider,
-            list_ai_providers,
-            clear_history
+            list_ai_providers
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
