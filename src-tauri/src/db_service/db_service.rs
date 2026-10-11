@@ -17,7 +17,7 @@ use crate::ai_service::with_llm::{list_model_by_provider, list_providers};
 use crate::db_init::initializer_sq::init_sqlite;
 
 use crate::tool::common_tool::parse_financial_json;
-use crate::PromptPayLoad;
+use crate::Prompt;
 use anyhow::{anyhow, bail, Context, Result};
 use log::LevelFilter;
 use longbridge::fundamental::{FinancialReportKind, FinancialReportPeriod, ValuationData};
@@ -404,14 +404,8 @@ pub async fn update_client_id(new_cfg: &str) -> Result<String> {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PromptListObj {
-    id: i64,
-    name: String,
-}
 
-pub async fn get_all_prompt_id_and_names() -> Result<Vec<PromptListObj>> {
+pub async fn get_all_prompt_from_db() -> Result<Vec<Prompt>> {
     let pool_get = SQLITE_POOL.get();
     match pool_get {
         None => {
@@ -421,9 +415,11 @@ pub async fn get_all_prompt_id_and_names() -> Result<Vec<PromptListObj>> {
             Ok(raw_list) => {
                 let res = raw_list
                     .iter()
-                    .map(|item| PromptListObj {
-                        id: item.id,
+                    .map(|item| Prompt {
+                        id: Option::from(item.id),
                         name: item.name.clone(),
+                        summary: item.summary.clone(),
+                        content: item.content.clone(),
                     })
                     .collect();
                 Ok(res)
@@ -456,7 +452,7 @@ pub async fn get_a_prompt(id: i64) -> Result<PromptDBOut> {
     }
 }
 
-pub async fn add_prompt(prompt_pay_load: &PromptPayLoad) -> Result<i64> {
+pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64> {
     let pool_get = SQLITE_POOL.get();
     match pool_get {
         None => {
@@ -580,7 +576,7 @@ mod tests {
                 .as_millis()
         );
 
-        let payload = PromptPayLoad {
+        let payload = Prompt {
             id: None,
             name: unique_name,
             summary: "Test summary".to_string(),
@@ -610,7 +606,7 @@ mod tests {
                 .as_millis()
         );
 
-        let payload = PromptPayLoad {
+        let payload = Prompt {
             id: None,
             name: unique_name,
             summary: "Summary".to_string(),
