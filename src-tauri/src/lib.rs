@@ -64,7 +64,7 @@ pub fn run() {
                 .try_init();
             // 2. 注入到 Tauri 状态管理器
             app.manage(ChatState {
-                history: Mutex::new(initial_id),
+                history: Mutex::new(HashMap::new()),
             });
 
             // 如果有其他状态，也在这里一并注入
@@ -269,13 +269,14 @@ async fn list_llm_by_provider(provider: String) -> Result<Vec<String>, String> {
     }
 }
 
-struct ConversionItems {
-    former_msg_id: i64,
-    msgs: Vec<String>,
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+struct SimpleMessage {
+    role: String,
+    content: String,
 }
 
 pub struct ChatState {
-    pub history: Mutex<i64>,
+    pub history: Mutex<HashMap<String, SimpleMessage>>,
 }
 
 // 每轮新对话都生成一个 conversion_id, 每次都携带. 前端每次只传最新的一条对话
