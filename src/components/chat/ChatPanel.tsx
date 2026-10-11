@@ -10,13 +10,12 @@ import { useAIConfig } from '@/hooks/useAIConfig';
 
 interface ChatPanelProps {
   aiConfig: ReturnType<typeof useAIConfig>;
-  sysPrompt?: string; // 系统提示词（可选）
 }
 
-export function ChatPanel({ aiConfig, sysPrompt = '' }: ChatPanelProps) {
+export function ChatPanel({ aiConfig }: ChatPanelProps) {
   const { messages, inputValue, setInputValue, send, loading } = useChat();
   const { themeMode } = useTheme();
-  const { currentConfig } = aiConfig;
+  const { currentConfig, selectedPrompt } = aiConfig;
   
   // 自动滚动相关
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -30,7 +29,12 @@ export function ChatPanel({ aiConfig, sysPrompt = '' }: ChatPanelProps) {
   }, [messages, loading]);
 
   const handleSend = async () => {
-    await send(currentConfig.provider, currentConfig.model, sysPrompt);
+    await send(
+      currentConfig.provider,
+      currentConfig.model,
+      currentConfig.sysPrompt,
+      selectedPrompt?.id ?? null
+    );
   };
 
   return (

@@ -34,3 +34,11 @@ export interface SendMessageResponse {
   role: ChatRole;
   conversation_id: string;
 }
+
+/** Prompt 结构（对应 Rust 端的 Prompt，#[serde(rename_all = "camelCase")]） */
+export interface Prompt {
+  id: number | null;
+  name: string;
+  summary: string;
+  content: string;
+}

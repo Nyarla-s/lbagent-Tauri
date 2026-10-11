@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { listAiProviders, listAiModels } from '@/api/ai';
+import { listAiProviders, listAiModels, getAllPrompts } from '@/api/ai';
+import type { Prompt } from '@/types/chat';
 
 export interface AIConfig {
   provider: string;
   model: string;
+  sysPrompt: string;
 }
 
 export function useAIConfig() {
@@ -14,6 +16,9 @@ export function useAIConfig() {
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [loadingProviders, setLoadingProviders] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null);
+  const [loadingPrompts, setLoadingPrompts] = useState(false);
   
   // 缓存：存储每个 provider 对应的 models 列表
   const modelsCacheRef = useRef<Map<string, string[]>>(new Map());
@@ -35,6 +40,25 @@ export function useAIConfig() {
       }
     };
     fetchProviders();
+  }, []);
+
+  // 初始化：加载所有 prompts
+  useEffect(() => {
+    const fetchPrompts = async () => {
+      setLoadingPrompts(true);
+      try {
+        const list = await getAllPrompts();
+        setPrompts(list);
+        if (list.length > 0) {
+          setSelectedPrompt(list[0]);
+        }
+      } catch (err) {
+        console.error('获取 Prompt 列表失败:', err);
+      } finally {
+        setLoadingPrompts(false);
+      }
+    };
+    fetchPrompts();
   }, []);
 
   // 响应式：provider 变化时加载对应 models（优先使用缓存）
@@ -88,6 +112,11 @@ export function useAIConfig() {
     setSelectedModel(model);
   }, []);
 
+  // 便捷方法：切换 prompt
+  const changePrompt = useCallback((prompt: Prompt) => {
+    setSelectedPrompt(prompt);
+  }, []);
+
   // 刷新当前 provider 的模型列表（强制重新请求）
   const refreshModels = useCallback(async () => {
     if (!selectedProvider) return;
@@ -119,27 +148,63 @@ export function useAIConfig() {
     }
   }, [selectedProvider, selectedModel]);
 
+  // 刷新 prompts 列表（强制重新请求）
+  const refreshPrompts = useCallback(async () => {
+    setLoadingPrompts(true);
+    try {
+      const list = await getAllPrompts();
+      setPrompts(list);
+      // 更新当前选中的 prompt 为最新版本
+      if (list.length > 0) {
+        if (selectedPrompt) {
+          const updatedPrompt = list.find(p => p.id === selectedPrompt.id);
+          if (updatedPrompt) {
+            setSelectedPrompt(updatedPrompt);
+          } else {
+            setSelectedPrompt(list[0]);
+          }
+        } else {
+          setSelectedPrompt(list[0]);
+        }
+      } else {
+        setSelectedPrompt(null);
+      }
+    } catch (err) {
+      console.error('刷新 Prompt 列表失败:', err);
+      setPrompts([]);
+      setSelectedPrompt(null);
+    } finally {
+      setLoadingPrompts(false);
+    }
+  }, [selectedPrompt]);
+
   // 返回当前配置（用于传给 chat）
   const currentConfig: AIConfig = {
     provider: selectedProvider,
     model: selectedModel,
+    sysPrompt: selectedPrompt?.content ?? '',
   };
 
   return {
     // 数据
     providers,
     models,
+    prompts,
     currentConfig,
     
     // 状态
     selectedProvider,
     selectedModel,
+    selectedPrompt,
     loadingProviders,
     loadingModels,
+    loadingPrompts,
     
     // 方法
     changeProvider,
     changeModel,
+    changePrompt,
     refreshModels,
+    refreshPrompts,
   };
 }

@@ -22,9 +22,9 @@ export function useChat() {
   const send = useCallback(async (
     provider: string,
     model: string,
-    sys_prompt: string
+    sys_prompt: string,
+    sys_prompt_id: number | null
   ) => {
-    const testprompt = "nishi d ji ce shi ren yuan ";
     if (!inputValue.trim() || loading) return;
 
     const conversation_id = conversationIdRef.current;
@@ -35,7 +35,7 @@ export function useChat() {
       content: userContent,
       role: 'user',
       conversation_id,
-      sys_prompt: " const userMessage: ChatMessage"
+      sys_prompt
     };
 
     // 乐观更新：先把用户消息加入列表
@@ -49,7 +49,8 @@ export function useChat() {
         conversation_id,
         provider,
         model,
-        testprompt
+        sys_prompt,
+        sys_prompt_id
       );
 
       // 将 BackMessage 转换为 ChatMessage

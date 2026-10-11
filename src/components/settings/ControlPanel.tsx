@@ -2,6 +2,7 @@
  * 控制面板组件
  * 左侧控制面板区域
  */
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -9,7 +10,8 @@ import { Combobox } from '@/components/ui/combobox';
 import { useAuth } from '@/hooks/control';
 import { useTheme } from '@/hooks/useTheme';
 import { useAIConfig } from '@/hooks/useAIConfig';
-import { Sun, Moon, RefreshCw } from 'lucide-react';
+import { Sun, Moon, RefreshCw, Plus, Pencil } from 'lucide-react';
+import { PromptDialog } from './PromptDialog';
 
 interface ControlPanelProps {
   aiConfig: ReturnType<typeof useAIConfig>;
@@ -21,14 +23,35 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
   const {
     providers,
     models,
+    prompts,
     selectedProvider,
     selectedModel,
+    selectedPrompt,
     loadingProviders,
     loadingModels,
+    loadingPrompts,
     changeProvider,
     changeModel,
+    changePrompt,
     refreshModels,
+    refreshPrompts,
   } = aiConfig;
+
+  // 弹窗状态
+  const [promptDialogOpen, setPromptDialogOpen] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<import('@/types/chat').Prompt | null>(null);
+
+  const handleAddPrompt = () => {
+    setEditingPrompt(null);
+    setPromptDialogOpen(true);
+  };
+
+  const handleEditPrompt = () => {
+    if (selectedPrompt) {
+      setEditingPrompt(selectedPrompt);
+      setPromptDialogOpen(true);
+    }
+  };
 
   const handleLogin = async () => {
     try {
@@ -99,6 +122,56 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
                 />
               </div>
 
+              {/* Prompt 选择器 */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground">系统提示词</label>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={handleAddPrompt}
+                      title="新增提示词"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={handleEditPrompt}
+                      disabled={!selectedPrompt}
+                      title="编辑提示词"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={refreshPrompts}
+                      disabled={loadingPrompts}
+                      title="刷新提示词列表"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingPrompts ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+                </div>
+                <Combobox
+                  options={prompts.map(p => p.name)}
+                  value={selectedPrompt?.name ?? ''}
+                  onChange={(name) => {
+                    const prompt = prompts.find(p => p.name === name);
+                    if (prompt) changePrompt(prompt);
+                  }}
+                  placeholder={loadingPrompts ? "加载中..." : "选择提示词"}
+                  searchPlaceholder="搜索提示词..."
+                  emptyText="未找到匹配的提示词"
+                  disabled={loadingPrompts || prompts.length === 0}
+                />
+              </div>
+
               {error && (
                   <p className="text-sm text-destructive">
                       错误: {error}
@@ -145,6 +218,14 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
               </div>
           </CardContent>
       </Card>
+
+      {/* Prompt 编辑弹窗 */}
+      <PromptDialog
+        open={promptDialogOpen}
+        onOpenChange={setPromptDialogOpen}
+        initialPrompt={editingPrompt}
+        onSaveSuccess={refreshPrompts}
+      />
     </div>
   );
 }

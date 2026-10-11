@@ -1183,7 +1183,7 @@ pub async fn insert_chat_message(
     conversation_id: &str,
     message: &str,
     role: &str,
-    system_prompt_id: i32,
+    system_prompt_id: i64,
 ) -> Result<ChatMessageDbOut, sqlx::Error> {
     // 1. 开启事务：保证 message_id 的单调递增和并发安全
     let mut tx = pool.begin().await?;
