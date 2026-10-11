@@ -25,6 +25,7 @@ use longbridge::oauth::{OAuth, OAuthResult};
 use longbridge::quote::{OptionQuote, StrikePriceInfo};
 use longbridge::{oauth::OAuthBuilder, trade::TradeContext, Config, FundamentalContext};
 use longbridge::{quote::QuoteContext, Market};
+use serde::{Deserialize, Serialize};
 use serde_json::to_string as to_json;
 use sqlx::{Error, SqlitePool};
 use std::str::FromStr;
@@ -403,7 +404,9 @@ pub async fn update_client_id(new_cfg: &str) -> Result<String> {
     }
 }
 
-pub(crate) struct PromptListObj {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptListObj {
     id: i64,
     name: String,
 }

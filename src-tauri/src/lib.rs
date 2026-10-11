@@ -297,6 +297,7 @@ struct ChatRequestDto {
     model_name: String,
     sys_prompt: String,
 }
+
 #[tauri::command]
 async fn chat_with_agent_comp(
     all_message: State<'_, ChatState>,
@@ -349,7 +350,7 @@ async fn chat_with_agent_comp(
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PromptPayLoad {
     pub id: Option<i64>,
