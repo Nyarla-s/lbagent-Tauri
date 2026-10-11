@@ -5,7 +5,8 @@ use crate::ai_service::initializer::{
 use crate::ai_service::with_llm::{list_model_by_provider, list_providers};
 use crate::db_init::initializer_sq::init_sqlite;
 use crate::db_service::db_service::{
-    get_stored_client_id, save_login_client_id, save_single_chat_message,
+    add_prompt, get_all_prompt_id_and_names, get_stored_client_id, save_login_client_id,
+    save_single_chat_message, PromptListObj,
 };
 
 use longbridge::fundamental::{FinancialReportKind, FinancialReportPeriod, ValuationData};
@@ -79,7 +80,9 @@ pub fn run() {
             lb_auth,
             list_llm_by_provider,
             list_ai_providers,
-            chat_with_agent_comp
+            chat_with_agent_comp,
+            add_or_update_a_prompt,
+            get_all_prompt_id_name
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -346,7 +349,30 @@ async fn chat_with_agent_comp(
     }
 }
 
-const PREAMBLE: &str = "You are a comedian here to entertain the user using humour and jokes.";
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PromptPayLoad {
+    pub id: Option<i64>,
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+#[tauri::command]
+async fn add_or_update_a_prompt(prompt_payload: PromptPayLoad) -> Result<i64, String> {
+    match add_prompt(&prompt_payload).await {
+        Ok(id) => Ok(id),
+        Err(err) => Err(format!("add_prompt failed: {}", err)),
+    }
+}
+
+#[tauri::command]
+async fn get_all_prompt_id_name() -> Result<Vec<PromptListObj>, String> {
+    match get_all_prompt_id_and_names().await {
+        Ok(res) => Ok(res),
+        Err(err) => Err(format!("get all prompt id names failed: {}", err)),
+    }
+}
 
 #[cfg(test)]
 mod tests {

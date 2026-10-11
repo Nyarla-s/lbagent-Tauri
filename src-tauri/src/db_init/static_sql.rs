@@ -26,7 +26,7 @@ static SQLITE_OPTION_QUOTE_REALTIME: &'static str = r#"CREATE TABLE IF NOT EXIST
     update_time         TEXT    NOT NULL
 );
 "#;
-static SQLITE_OPTION_QUOTE_REALTIME_NAME: &'static str = "option_quote_realtime Table";
+
 static OPT_SYMBOL: &str = r#"
 CREATE TABLE IF NOT EXISTS option_detail_status (
     symbol_opt TEXT    NOT NULL,        -- 期权代码
@@ -34,8 +34,6 @@ CREATE TABLE IF NOT EXISTS option_detail_status (
     PRIMARY KEY (symbol_opt)
 );
 "#;
-
-static OPT_SYMBOL_NAME: &str = "option_detail_status Table";
 
 static BASE_FINANCIAL_DATA: &str = r#"
 CREATE TABLE IF NOT EXISTS  base_financial_data (
@@ -56,8 +54,6 @@ CREATE TABLE IF NOT EXISTS  base_financial_data (
                                      yoy TEXT                        -- 同比增长率，Decimal 用字符串存储
 );
 "#;
-
-static BASE_FINANCIAL_DATA_NAME: &str = "base_financial_data Table";
 
 static RATING_SUM_DATA: &str = r#"
 
@@ -89,8 +85,6 @@ CREATE TABLE IF NOT EXISTS stock_ratings (
 );
 
 "#;
-
-static RATING_SUM_DATA_NAME: &str = "stock_ratings Table";
 
 static SUB_RATING_DATA: &str = r#"
 
@@ -129,8 +123,6 @@ CREATE TABLE IF NOT EXISTS sub_stock_ratings (
 
 "#;
 
-static SUB_RATING_DATA_NAME: &str = "sub_stock_ratings Table";
-
 static VALUATION_SUM: &str = r#"
 
 CREATE TABLE IF NOT EXISTS valuation_sum (
@@ -146,8 +138,6 @@ CREATE TABLE IF NOT EXISTS valuation_sum (
 
 "#;
 
-static VALUATION_SUM_NAME: &str = "valuation_sum_row Table";
-
 static SUB_VALUATION: &str = r#"
 
 CREATE TABLE IF NOT EXISTS sub_valuation (
@@ -160,10 +150,6 @@ CREATE TABLE IF NOT EXISTS sub_valuation (
 
 "#;
 
-static SUB_VALUATION_NAME: &str = "valuation_sum_row Table";
-
-static LB_AGENT_SET_CFG_NAME: &str = "lb_agent_set_cfg table";
-
 static LB_AGENT_SET_CFG: &str = r#"
 
 CREATE TABLE IF NOT EXISTS lb_agent_set_cfg (
@@ -173,7 +159,6 @@ CREATE TABLE IF NOT EXISTS lb_agent_set_cfg (
 );
 
 "#;
-static CHAT_MESSAGE_TABLE_NAME: &str = "chat_messages";
 static CHAT_MESSAGE_TABLE: &str = r#"
 
 CREATE TABLE IF NOT EXISTS chat_messages (
@@ -220,46 +205,50 @@ ON chat_messages(prompt_id);
 
 "#;
 
+static PROMPT_TABLE: &str = r#"
+
+CREATE TABLE IF NOT EXISTS prompts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    summary TEXT NOT NULL,
+    content TEXT NOT NULL
+);
+
+"#;
+
 pub struct TableInit {
-    pub table_name: &'static str,
     pub create_sql: &'static str,
 }
 
-pub static TABLES_NEEDED: [TableInit; 9] = [
+pub static TABLES_NEEDED: [TableInit; 10] = [
     TableInit {
-        table_name: SQLITE_OPTION_QUOTE_REALTIME_NAME,
         create_sql: SQLITE_OPTION_QUOTE_REALTIME,
     },
     TableInit {
-        table_name: OPT_SYMBOL_NAME,
         create_sql: OPT_SYMBOL,
     },
     TableInit {
-        table_name: BASE_FINANCIAL_DATA_NAME,
         create_sql: BASE_FINANCIAL_DATA,
     },
     TableInit {
-        table_name: RATING_SUM_DATA_NAME,
         create_sql: RATING_SUM_DATA,
     },
     TableInit {
-        table_name: SUB_RATING_DATA_NAME,
         create_sql: SUB_RATING_DATA,
     },
     TableInit {
-        table_name: VALUATION_SUM_NAME,
         create_sql: VALUATION_SUM,
     },
     TableInit {
-        table_name: SUB_VALUATION_NAME,
         create_sql: SUB_VALUATION,
     },
     TableInit {
-        table_name: LB_AGENT_SET_CFG_NAME,
         create_sql: LB_AGENT_SET_CFG,
     },
     TableInit {
-        table_name: CHAT_MESSAGE_TABLE_NAME,
         create_sql: CHAT_MESSAGE_TABLE,
+    },
+    TableInit {
+        create_sql: PROMPT_TABLE,
     },
 ];

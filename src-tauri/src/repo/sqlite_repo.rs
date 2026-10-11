@@ -3,7 +3,7 @@ use longbridge::fundamental::{FinancialReportKind, StockRatings};
 use longbridge::quote::OptionQuote;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite};
+use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite, SqlitePool};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
 
@@ -333,8 +333,8 @@ pub async fn batch_insert_stock_ratings(
             row.industry_mean_score,
             row.industry_median_score,
         )
-        .execute(&mut *tx)
-        .await?;
+            .execute(&mut *tx)
+            .await?;
     }
 
     // 4. 提交事务
@@ -1126,10 +1126,10 @@ pub async fn upsert_by_attribute(
             date = datetime('now', 'localtime')
         "#,
     )
-    .bind(attribute)
-    .bind(new_cfg)
-    .execute(pool)
-    .await?;
+        .bind(attribute)
+        .bind(new_cfg)
+        .execute(pool)
+        .await?;
 
     Ok(())
 }
@@ -1170,9 +1170,9 @@ pub async fn get_max_id_by_conversation_id(
         sqlx::query_scalar::<_, i64>(
             "SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?",
         )
-        .bind(conversation_id)
-        .fetch_one(pool)
-        .await?,
+            .bind(conversation_id)
+            .fetch_one(pool)
+            .await?,
     );
 
     Ok(max_id.unwrap_or(0))
@@ -1248,6 +1248,98 @@ pub async fn get_cfg_by_attribute(
     Ok(cfg)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBIn {
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBOut {
+    pub id: i64,
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+pub async fn insert_prompt(
+    pool: &Pool<Sqlite>,
+    name: &str,
+    summary: &str,
+    content: &str,
+) -> Result<i64, sqlx::Error> {
+    let result = sqlx::query("INSERT INTO prompts (name, summary, content) VALUES (?, ?, ?)")
+        .bind(name)
+        .bind(summary)
+        .bind(content)
+        .execute(pool)
+        .await?;
+    Ok(result.last_insert_rowid())
+}
+
+/// 根据 id 查找 prompt
+pub async fn get_prompt_by_id(pool: &Pool<Sqlite>, id: i64) -> Result<PromptDBOut, sqlx::Error> {
+    let prompt = sqlx::query_as::<_, PromptDBOut>(
+        "SELECT id, name, summary, content FROM prompts WHERE id = ?",
+    )
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+
+    Ok(prompt)
+}
+
+/// 根据 name 查找 prompt
+pub async fn get_prompt_by_name(
+    pool: &Pool<Sqlite>,
+    name: &str,
+) -> Result<PromptDBOut, sqlx::Error> {
+    let prompt = sqlx::query_as::<_, PromptDBOut>(
+        "SELECT id, name, summary, content FROM prompts WHERE name = ?",
+    )
+        .bind(name)
+        .fetch_one(pool)
+        .await?;
+
+    Ok(prompt)
+}
+
+/// 全量获取所有 prompt 记录
+pub async fn get_all_prompts(pool: &Pool<Sqlite>) -> Result<Vec<PromptDBOut>, sqlx::Error> {
+    let prompts = sqlx::query_as::<_, PromptDBOut>(
+        "SELECT id, name, summary, content FROM prompts ORDER BY id ASC",
+    )
+        .fetch_all(pool)
+        .await?;
+
+    Ok(prompts)
+}
+
+pub async fn update_prompt_by_id(
+    pool: &SqlitePool,
+    id: i64,
+    name: &str,
+    summary: &str,
+    content: &str,
+) -> Result<PromptDBOut, sqlx::Error> {
+    // 使用 RETURNING 语法，在更新的同时直接返回更新后的行，避免了一次额外的 SELECT 查询
+    let updated_prompt = sqlx::query_as::<_, PromptDBOut>(
+        "UPDATE prompts
+         SET name = ?, summary = ?, content = ?
+         WHERE id = ?
+         RETURNING id, name, summary, content"
+    )
+        .bind(name)
+        .bind(summary)
+        .bind(content)
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+
+    Ok(updated_prompt)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // 引用当前文件的代码
@@ -1275,7 +1367,7 @@ mod tests {
             &option_quote2option_quote_row(&test_data),
             &create_db().await.unwrap(),
         )
-        .await;
+            .await;
         match res {
             Ok(rows) => {
                 println!("{}", rows);
@@ -1380,7 +1472,7 @@ mod tests {
             Some("Q2"),
             Some(FinancialReportKind::BalanceSheet),
         )
-        .await;
+            .await;
         match res {
             Ok(rows) => {
                 println!("total {}", rows.len())
@@ -1697,5 +1789,31 @@ mod tests {
         assert_eq!(res.total, 34);
         assert_eq!(res.total_pages, 17);
         assert!(res.has_next);
+    }
+
+    #[tokio::test]
+    async fn test_insert_prompt_success() {
+        let pool = &create_db().await.unwrap();
+
+        let name = "test_prompt";
+        let summary = "This is a test summary";
+        let content = "This is the test content";
+
+        // 1. 测试首次插入，验证返回的 ID 为 1
+        let id = insert_prompt(&pool, name, summary, content)
+            .await
+            .expect("Insert should succeed");
+
+        // 2. 从数据库查询，验证数据是否真正落库且内容一致
+        let row: (String, String, String) =
+            sqlx::query_as("SELECT name, summary, content FROM prompts WHERE id = ?")
+                .bind(id)
+                .fetch_one(pool)
+                .await
+                .expect("Failed to fetch inserted row");
+
+        assert_eq!(row.0, name);
+        assert_eq!(row.1, summary);
+        assert_eq!(row.2, content);
     }
 }
