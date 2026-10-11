@@ -296,6 +296,7 @@ struct ChatRequestDto {
     provider: String,
     model_name: String,
     sys_prompt: String,
+    sys_prompt_id: i64,
 }
 
 #[tauri::command]
@@ -310,7 +311,7 @@ async fn chat_with_agent_comp(
         &*chat_payload.user_message,
         &*chat_payload.conversion_id,
         "user",
-        1,
+        chat_payload.sys_prompt_id,
     )
     .await
     .unwrap();
@@ -336,7 +337,7 @@ async fn chat_with_agent_comp(
                 &*answer.output(),
                 &*chat_payload.conversion_id,
                 "user",
-                1,
+                chat_payload.sys_prompt_id,
             )
             .await
             .unwrap();

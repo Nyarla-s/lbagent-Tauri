@@ -404,7 +404,6 @@ pub async fn update_client_id(new_cfg: &str) -> Result<String> {
     }
 }
 
-
 pub async fn get_all_prompt_from_db() -> Result<Vec<Prompt>> {
     let pool_get = SQLITE_POOL.get();
     match pool_get {
@@ -489,7 +488,7 @@ pub async fn save_single_chat_message(
     msg: &str,
     conversation_id: &str,
     role: &str,
-    system_prompt_id: i32,
+    system_prompt_id: i64,
 ) -> Result<i64> {
     let pool_get = SQLITE_POOL.get();
     match pool_get {
