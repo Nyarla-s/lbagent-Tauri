@@ -3,7 +3,7 @@ use longbridge::fundamental::{FinancialReportKind, StockRatings};
 use longbridge::quote::OptionQuote;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use sqlx::{Execute, Pool, QueryBuilder, Sqlite};
+use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
 
@@ -1132,6 +1132,107 @@ pub async fn upsert_by_attribute(
     .await?;
 
     Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct ChatMessageDbOut {
+    pub id: i64,
+    pub conversation_id: String,
+    pub message_id: i64,
+    pub message: String,
+    pub role: String,
+}
+
+/// 数据库查询返回的完整消息结构
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")] // 💡 Tauri 最佳实践：自动将 snake_case 转为前端的 camelCase
+pub struct ChatMessageDBFull {
+    pub id: i64,
+    pub conversation_id: String,
+    pub message_id: i64,
+    pub message: String,
+    pub role: String,
+    pub isolated: bool,
+    pub system_prompt_id: Option<i32>,
+
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub deleted_at: Option<OffsetDateTime>,
+}
+
+pub async fn get_max_id_by_conversation_id(
+    pool: &Pool<Sqlite>,
+    conversation_id: &str,
+) -> Result<i64, sqlx::Error> {
+    let max_id: Option<i64> = Option::from(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?",
+        )
+        .bind(conversation_id)
+        .fetch_one(pool)
+        .await?,
+    );
+
+    Ok(max_id.unwrap_or(0))
+}
+
+pub async fn insert_chat_message(
+    pool: &Pool<Sqlite>,
+    conversation_id: &str,
+    message: &str,
+    role: &str,
+    system_prompt_id: i32,
+) -> Result<ChatMessageDbOut, sqlx::Error> {
+    // 1. 开启事务：保证 message_id 的单调递增和并发安全
+    let mut tx = pool.begin().await?;
+
+    // 2. 获取当前会话最大的 message_id
+    // 注意：使用 fetch_optional 防止表为空时出错
+    let max_id: Option<(i64,)> =
+        sqlx::query_as("SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?1")
+            .bind(conversation_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    // 如果没有任何消息，从 0 开始；否则在最大值基础上 +1
+    let next_message_id = max_id.map_or(0, |row| row.0 + 1);
+
+    // 3. 【避坑】在 Rust 端生成当前时间
+    // 不要依赖 SQLite 的 DEFAULT CURRENT_TIMESTAMP，因为它生成的格式是 "YYYY-MM-DD HH:MM:SS"
+    // 而 time crate 的 OffsetDateTime 默认期望 RFC3339 格式 ("YYYY-MM-DDTHH:MM:SSZ")
+    // 在 Rust 端生成可以确保存入和读取的格式绝对一致，避免 RETURNING 映射时报错。
+    let now = OffsetDateTime::now_utc();
+
+    // 4. 执行插入并使用 RETURNING 返回完整数据
+    let sql = r#"
+        INSERT INTO chat_messages (
+            conversation_id, message_id, message, role, prompt_id, created_at
+        )
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         RETURNING
+            id,
+            conversation_id,
+            message_id,
+            message,
+            role
+    "#;
+
+    let inserted_msg = sqlx::query_as::<_, ChatMessageDbOut>(sql)
+        .bind(conversation_id)
+        .bind(next_message_id)
+        .bind(message)
+        .bind(role)
+        .bind(system_prompt_id)
+        .bind(now)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    // 5. 提交事务
+    tx.commit().await?;
+
+    Ok(inserted_msg)
 }
 
 pub async fn get_cfg_by_attribute(

@@ -1,10 +1,5 @@
 use crate::db_init::initializer_sq::{create_all_tables, create_db, SQLITE_POOL};
-use crate::repo::sqlite_repo::{
-    add_base_financial_data_batch, add_option_quote_batch, batch_insert_stock_ratings,
-    batch_insert_stock_sub_valuations, batch_insert_stock_sum_valuations,
-    batch_insert_sub_stock_ratings, get_cfg_by_attribute, insert_cfg, upsert_by_attribute,
-    BaseFinancialDataRow,
-};
+use crate::repo::sqlite_repo::{add_base_financial_data_batch, add_option_quote_batch, batch_insert_stock_ratings, batch_insert_stock_sub_valuations, batch_insert_stock_sum_valuations, batch_insert_sub_stock_ratings, get_cfg_by_attribute, insert_cfg, insert_chat_message, upsert_by_attribute, BaseFinancialDataRow, ChatMessageDbOut};
 use crate::tool::common_tool::{
     option_quote2option_quote_row, stock_rating2sub_stock_ratings_row,
     valuation_data2valuation_sum_row, valuation_metric_data2sub_valuation_row,
@@ -27,6 +22,7 @@ use serde_json::to_string as to_json;
 use std::str::FromStr;
 use std::sync::{Arc, LazyLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+use sqlx::Error;
 use time::{Date, OffsetDateTime};
 use tokio::sync::OnceCell;
 use tokio::time::{sleep, Duration};
@@ -396,6 +392,29 @@ pub async fn update_client_id(new_cfg: &str) -> Result<String> {
                     bail!("save client_id failed, error: {}", e);
                 }
             }
+        }
+    }
+}
+pub async fn save_single_chat_message(
+    msg: &str,
+    conversation_id: &str,
+    role: &str,
+    system_prompt_id: i32,
+) -> Result<i64> {
+    let pool_get = SQLITE_POOL.get();
+    match pool_get {
+        None => {
+            bail!("db not initialized");
+        }
+        Some(pool) => {
+             match insert_chat_message(pool, conversation_id, msg, role, system_prompt_id).await{
+                 Ok(res) => {
+                     Ok(res.message_id)
+                 }
+                 Err(e) => {
+                     bail!("save chat message failed, error: {}", e);
+                 }
+             }
         }
     }
 }

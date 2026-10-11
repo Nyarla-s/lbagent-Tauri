@@ -19,8 +19,10 @@ pub struct LLMConfig {
     pub api_key: String,
     pub base_url: String,
     pub provider_name: String,
+
     #[serde(default = "openai_like_default_set")]
     pub openai_like: bool,
+
     #[serde(default = "models_list_url_default_set")]
     pub models_list_fetch_url: String,
 
@@ -32,6 +34,7 @@ pub struct LLMConfig {
 
     #[serde(default = "default_thinkable_set")]
     pub default_thinkable: bool,
+
     #[serde(default = "use_as_default_set")]
     pub use_as_default: bool,
 }
@@ -46,10 +49,6 @@ fn use_as_default_set() -> bool {
 
 fn models_list_url_default_set() -> String {
     "/models".to_string()
-}
-
-fn model_list_set() -> Vec<String> {
-    Vec::new()
 }
 
 fn openai_like_default_set() -> bool {

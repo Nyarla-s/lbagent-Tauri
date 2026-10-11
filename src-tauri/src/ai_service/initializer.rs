@@ -1,11 +1,11 @@
 use crate::ai_service::structs::LLMConfig;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, RwLock};
 
 pub static API_KEYS: LazyLock<HashMap<String, LLMConfig>> =
     LazyLock::new(|| load_api_key_from_env().expect("Failed to load API keys from env"));
@@ -25,7 +25,7 @@ async fn fetch_models() -> Result<HashMap<String, Vec<String>>> {
 
     for (_key, cfg) in API_KEYS.iter() {
         let response = HTTP_CLIENT
-            .get(&cfg.models_list_fetch_url)
+            .get(format!("{}{}", &cfg.base_url, &cfg.models_list_fetch_url))
             .header("Accept", "application/json")
             .header("Authorization", format!("Bearer {}", cfg.api_key))
             .send()
@@ -51,6 +51,7 @@ static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 });
 
 pub async fn initialize_llm_cfg() -> Result<bool> {
+    let _ = API_KEYS.get("key");
     MODEL_LISTS.get_or_try_init(fetch_models).await?;
     Ok(true)
 }
@@ -76,7 +77,7 @@ fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>> {
     let res: HashMap<String, LLMConfig> = app_config
         .cfgs
         .into_iter()
-        .map(|c| (c.provider_name.clone(), c))
+        .map(|c| (c.provider_name.to_lowercase(), c))
         .collect();
     Ok(res)
 }
@@ -84,34 +85,16 @@ fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>> {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ModelsResponse {
     pub object: String,
-    pub data: Vec<Model>,
+    pub data: Vec<ModelObj>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Model {
+pub struct ModelObj {
     pub id: String,
     pub object: String,
     pub owned_by: String,
 }
-async fn fill_model_list(cfg: &LLMConfig) -> Result<String> {
-    let client = Client::new();
-    let token = "<TOKEN>";
 
-    let response = client
-        .get(&cfg.base_url)
-        .header("Accept", "application/json")
-        .bearer_auth(token)
-        .send()
-        .await?
-        .error_for_status()?;
-
-    // 异步读取并解析 JSON
-    let models_response: ModelsResponse = response.json().await?;
-
-    println!("{:#?}", models_response);
-
-    Ok("ok".to_string())
-}
 #[cfg(test)]
 mod tests {
     use super::*; // 引用当前文件的代码

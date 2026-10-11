@@ -192,12 +192,7 @@ pub fn extract_fiscal_info(input: &str) -> Option<FiscalInfo> {
 }
 
 /// 从字符串中提取年份和季度。 类似q2 2027
-/// 逻辑：匹配4位数字，然后抓取紧随其后的非空白字符作为“季度”部分。
 pub fn r_extract_fiscal_info(input: &str) -> Option<FiscalInfo> {
-    // 正则解释：
-    // (\d{4})          - 第一个捕获组：匹配 4 位数字（年份）
-    // [ \t]*           - 匹配可选的空格或制表符（处理 "2026 Q1" 或 "2026Q1"）
-    // (\S+)         - 第二个捕获组：匹配接下来的一串非空白字符（这就是季度部分）
     let re = Regex::new(r"(\S+)[ \t]*(\d{4})").unwrap();
 
     if let Some(caps) = re.captures(input) {

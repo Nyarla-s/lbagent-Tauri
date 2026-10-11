@@ -1,11 +1,11 @@
-use anyhow::{Result, bail};
+use crate::db_init::static_sql::TABLES_NEEDED;
+use anyhow::{bail, Result};
 use log::info;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::{Pool, Sqlite, SqlitePool};
 use std::fs;
 use std::sync::LazyLock;
 use tokio::sync::OnceCell;
-use crate::db_init::static_sql::TABLES_NEEDED;
 
 pub static SQLITE_POOL: LazyLock<OnceCell<SqlitePool>> = LazyLock::new(|| OnceCell::new());
 pub async fn init_sqlite() -> Result<String> {
@@ -62,13 +62,13 @@ pub async fn create_all_tables() -> Result<String> {
     println!("start create tables...");
 
     for table in TABLES_NEEDED.iter() {
-        create_table(&pool.clone(), table.table_name, table.create_sql).await?;
+        create_table(&pool.clone(), table.create_sql).await?;
     }
 
     Ok(String::from("all table created success"))
 }
 
-async fn create_table(pool: &Pool<Sqlite>, table_name: &str, table_sql: &str) -> Result<String> {
+async fn create_table(pool: &Pool<Sqlite>, table_sql: &str) -> Result<String> {
     let res = sqlx::query(table_sql).execute(pool).await;
     match res {
         Ok(_) => Ok(String::from("table_name success")),

@@ -1,36 +1,43 @@
 #![cfg_attr(test, allow(warnings))]
 use crate::ai_service::initializer::{
-    get_models_or_empty, initialize_llm_cfg, API_KEYS, MODEL_LISTS,
+    get_models_or_empty, initialize_llm_cfg, ModelObj, API_KEYS, MODEL_LISTS,
 };
 use crate::ai_service::with_llm::{list_model_by_provider, list_providers};
 use crate::db_init::initializer_sq::init_sqlite;
-use log::{error, info, LevelFilter};
+use crate::db_service::db_service::{
+    get_stored_client_id, save_login_client_id, save_single_chat_message,
+};
+
 use longbridge::fundamental::{FinancialReportKind, FinancialReportPeriod, ValuationData};
 use longbridge::oauth::{OAuth, OAuthResult};
 use longbridge::quote::{OptionQuote, StrikePriceInfo};
 use longbridge::{oauth::OAuthBuilder, trade::TradeContext, Config, FundamentalContext};
 use longbridge::{quote::QuoteContext, Market};
-use serde_json::{json, to_string as to_json};
 use std::collections::HashMap;
 use std::error::Error;
 use std::str::FromStr;
-
+use std::sync::Mutex;
 use std::sync::{Arc, LazyLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use reqwest::{Client, Response};
-
-use crate::db_service::db_service::{get_stored_client_id, save_login_client_id};
 use anyhow::bail;
-use rig::message::Message;
-use rig::providers::openai;
-use serde::Deserialize;
-use std::sync::Mutex;
+use log::{error, info, LevelFilter};
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, to_string as to_json};
 use tauri::{Manager, State};
 use time::{Date, OffsetDateTime};
+
 use tokio::sync::oneshot;
 use tokio::sync::OnceCell;
 use tokio::time::{sleep, Duration};
+
+use rig::providers::openai::wire::{Dialect, Quirks};
+use rig::providers::openai::OpenAIConfig;
+use rig::providers::openai::{self, OpenAI};
+use rig::{Agent, AgentBuilder};
+use rig_core::client::EnvError;
+use rig_core::message::Message;
 
 mod ai_service;
 mod db_init;
@@ -44,6 +51,26 @@ pub static MARKET_SAT: LazyLock<OnceCell<Market>> = LazyLock::new(|| OnceCell::n
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            // 👇 在这里初始化并注入你的 ChatState 👇
+
+            // 1. 确定初始值 (可以硬编码，也可以在这里查数据库)
+            let initial_id: i64 = 0;
+            let result = tauri::async_runtime::block_on(async { init_sqlite().await });
+            let _ = env_logger::builder()
+                .format_target(false)
+                .filter_level(LevelFilter::Debug)
+                .try_init();
+            // 2. 注入到 Tauri 状态管理器
+            app.manage(ChatState {
+                history: Mutex::new(initial_id),
+            });
+
+            // 如果有其他状态，也在这里一并注入
+            // app.manage(OtherState { ... });
+
+            Ok(())
+        })
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             greet,
@@ -51,7 +78,8 @@ pub fn run() {
             set_market,
             lb_auth,
             list_llm_by_provider,
-            list_ai_providers
+            list_ai_providers,
+            chat_with_agent_comp
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -64,7 +92,7 @@ fn greet(name: &str) -> String {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct RegisterResponse {
+struct RegisterResponse {
     pub client_id: String,
     pub client_id_issued_at: Option<i64>,
     pub client_secret_expires_at: Option<i64>,
@@ -138,11 +166,6 @@ async fn get_client_id() -> Option<String> {
 #[tauri::command]
 async fn lb_auth() -> Result<String, String> {
     let _ = init_sqlite().await;
-    let _ = env_logger::builder()
-        .format_target(false)
-        .filter_level(LevelFilter::Debug)
-        .try_init();
-
     let client_id = get_client_id().await;
     if client_id.is_none() {
         return Err("get client id failed".to_string());
@@ -205,7 +228,7 @@ async fn set_market(market_str: String) -> Result<String, String> {
             MARKET_SAT.get_or_init(|| async { m }).await;
             Ok(format!("success, market set {}", m))
         }
-        Err(e) => Err("none supported market".to_string()),
+        Err(_) => Err("none supported market".to_string()),
     }
 }
 
@@ -228,26 +251,102 @@ async fn market_tem(market: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn list_ai_providers() -> Result<String, String> {
+async fn list_ai_providers() -> Result<Vec<String>, String> {
     match list_providers() {
-        Ok(arr) => match to_json(&arr) {
-            Ok(res) => Ok(res),
-            Err(e) => Err(format!("to json failed {}", e)),
-        },
-        Err(e) => Err(format!("list_providers failed {}", e)),
+        Ok(res) => Ok(res),
+        Err(e) => Err(format!("get providers failed {}", e)),
     }
 }
 
 #[tauri::command]
-async fn list_llm_by_provider(provider: String) -> Result<String, String> {
+async fn list_llm_by_provider(provider: String) -> Result<Vec<String>, String> {
     match list_model_by_provider(provider.as_str()).await {
-        Ok(arr) => match to_json(&arr) {
-            Ok(res) => Ok(res),
-            Err(e) => Err(format!("to json failed {}", e)),
-        },
-        Err(e) => Err(format!("list_model_by_provider failed {}", e)),
+        Ok(res) => Ok(res),
+        Err(e) => Err(format!("get models failed {}", e)),
     }
 }
+
+struct ConversionItems {
+    former_msg_id: i64,
+    msgs: Vec<String>,
+}
+
+pub struct ChatState {
+    pub history: Mutex<i64>,
+}
+
+// 每轮新对话都生成一个 conversion_id, 每次都携带. 前端每次只传最新的一条对话
+// TODO 根据剩余最大上下文窗口近似压缩上下文
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+struct BackMessage {
+    msg: String,
+    id: i64,
+    role: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChatRequestDto {
+    conversion_id: String,
+    user_message: String,
+    provider: String,
+    model_name: String,
+    sys_prompt: String,
+}
+#[tauri::command]
+async fn chat_with_agent_comp(
+    all_message: State<'_, ChatState>,
+    chat_payload: ChatRequestDto,
+) -> Result<BackMessage, String> {
+    let tmp = chat_payload.clone();
+    info!("chat_with_agent_comp, arg {:?} ", tmp);
+
+    let former_msg_id = save_single_chat_message(
+        &*chat_payload.user_message,
+        &*chat_payload.conversion_id,
+        "user",
+        1,
+    )
+    .await
+    .unwrap();
+    let provider = chat_payload.provider.clone();
+    let cfg = API_KEYS.get(&provider);
+    if cfg.is_none() {
+        return Err(format!("not configured provider {}", provider));
+    }
+    info!("chat_with_agent_comp arg {:?}", tmp);
+    let config = cfg.clone().unwrap();
+    let key = config.api_key.clone();
+    let base = config.base_url.clone();
+    let config = OpenAIConfig::new(key).with_base_url(base).client();
+    let model = config.completion(chat_payload.model_name);
+
+    let prompt = chat_payload.sys_prompt.clone();
+
+    let agent = AgentBuilder::new(model).preamble(&*prompt).build();
+
+    match agent.prompt(&chat_payload.user_message).await {
+        Ok(answer) => {
+            let former_msg_id = save_single_chat_message(
+                &*answer.output(),
+                &*chat_payload.conversion_id,
+                "user",
+                1,
+            )
+            .await
+            .unwrap();
+            Ok(BackMessage {
+                msg: answer.output(),
+                id: former_msg_id,
+                role: "assistant".to_string(),
+            })
+        }
+        Err(e) => Err(format!("prompt failed {}", e)),
+    }
+}
+
+const PREAMBLE: &str = "You are a comedian here to entertain the user using humour and jokes.";
 
 #[cfg(test)]
 mod tests {
