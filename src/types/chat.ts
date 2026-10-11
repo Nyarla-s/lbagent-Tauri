@@ -10,11 +10,21 @@ export interface ChatMessage {
   id: string;
   content: string;
   role: ChatRole;
+  conversation_id: string;
+  sys_prompt: string
+}
+
+/** 后端返回的消息结构（与 Rust BackMessage 对齐） */
+export interface BackMessage {
+  msg: string;
+  id: number;
+  msg_type: string;
 }
 
 /** 发送消息的请求体 */
 export interface SendMessageRequest {
   content: string;
+  conversation_id: string;
 }
 
 /** 发送消息的响应体（与 Rust 后端对齐） */
@@ -22,4 +32,5 @@ export interface SendMessageResponse {
   id: string;
   content: string;
   role: ChatRole;
+  conversation_id: string;
 }

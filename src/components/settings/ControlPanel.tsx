@@ -4,13 +4,31 @@
  */
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 import { useAuth } from '@/hooks/control';
 import { useTheme } from '@/hooks/useTheme';
-import { Sun, Moon } from 'lucide-react';
+import { useAIConfig } from '@/hooks/useAIConfig';
+import { Sun, Moon, RefreshCw } from 'lucide-react';
 
-export function ControlPanel() {
+interface ControlPanelProps {
+  aiConfig: ReturnType<typeof useAIConfig>;
+}
+
+export function ControlPanel({ aiConfig }: ControlPanelProps) {
   const { login, logout, loading, error, isAuthenticated } = useAuth();
   const { themeMode, toggleTheme } = useTheme();
+  const {
+    providers,
+    models,
+    selectedProvider,
+    selectedModel,
+    loadingProviders,
+    loadingModels,
+    changeProvider,
+    changeModel,
+    refreshModels,
+  } = aiConfig;
 
   const handleLogin = async () => {
     try {
@@ -32,7 +50,54 @@ export function ControlPanel() {
         <CardHeader>
           <CardTitle className="text-card-foreground">系统设置</CardTitle>
         </CardHeader>
-          <CardContent className="flex flex-col gap-3 flex-1">
+          <CardContent className="flex flex-col gap-4 flex-1">
+
+              {/* AI 提供商选择器 */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground">AI 提供商</label>
+                <Select 
+                  value={selectedProvider} 
+                  onValueChange={changeProvider}
+                  disabled={loadingProviders}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder={loadingProviders ? "加载中..." : "选择提供商"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map((provider) => (
+                      <SelectItem key={provider} value={provider}>
+                        {provider}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 模型选择器 + 刷新按钮 */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground">模型</label>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0"
+                    onClick={refreshModels}
+                    disabled={loadingModels || !selectedProvider}
+                    title="刷新模型列表"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingModels ? 'animate-spin' : ''}`} />
+                  </Button>
+                </div>
+                <Combobox
+                  options={models}
+                  value={selectedModel}
+                  onChange={changeModel}
+                  placeholder={loadingModels ? "加载中..." : "选择模型"}
+                  searchPlaceholder="搜索模型..."
+                  emptyText="未找到匹配的模型"
+                  disabled={loadingModels || models.length === 0}
+                />
+              </div>
 
               {error && (
                   <p className="text-sm text-destructive">
