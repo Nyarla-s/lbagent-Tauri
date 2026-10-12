@@ -216,11 +216,27 @@ CREATE TABLE IF NOT EXISTS prompts (
 
 "#;
 
+static CONVERSATIONS_TABLE: &str = r#"
+
+CREATE TABLE IF NOT EXISTS conversation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    isolated BOOLEAN NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversation_created_at ON conversation(created_at);
+CREATE INDEX IF NOT EXISTS idx_conversation_deleted_at ON conversation(deleted_at);
+
+"#;
+
 pub struct TableInit {
     pub create_sql: &'static str,
 }
 
-pub static TABLES_NEEDED: [TableInit; 10] = [
+pub static TABLES_NEEDED: [TableInit; 11] = [
     TableInit {
         create_sql: SQLITE_OPTION_QUOTE_REALTIME,
     },
@@ -250,5 +266,8 @@ pub static TABLES_NEEDED: [TableInit; 10] = [
     },
     TableInit {
         create_sql: PROMPT_TABLE,
+    },
+    TableInit {
+        create_sql: CONVERSATIONS_TABLE,
     },
 ];

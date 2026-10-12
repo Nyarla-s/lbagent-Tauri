@@ -1,9 +1,9 @@
+use parking_lot::Mutex as ParkingLock;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use time::OffsetDateTime;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct BuiltInApiInfo {
     api_name: String,
@@ -105,7 +105,7 @@ pub struct PromptDBOut {
 
 /// 数据库查询返回的完整消息结构
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-#[serde(rename_all = "camelCase")] // 💡 Tauri 最佳实践：自动将 snake_case 转为前端的 camelCase
+#[serde(rename_all = "camelCase")]
 pub struct ChatMessageDBFull {
     pub id: i64,
     pub conversation_id: String,
@@ -121,9 +121,6 @@ pub struct ChatMessageDBFull {
     #[serde(with = "time::serde::rfc3339::option")]
     pub deleted_at: Option<OffsetDateTime>,
 }
-
-// 每轮新对话都生成一个 conversion_id, 每次都携带. 前端每次只传最新的一条对话
-// TODO 根据剩余最大上下文窗口近似压缩上下文
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct BackMessage {
@@ -154,10 +151,30 @@ pub struct Prompt {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct SimpleMessage {
-    role: String,
-    content: String,
+    pub(crate) role: String,
+    pub(crate) content: String,
 }
 
 pub struct ChatState {
-    pub history: Mutex<HashMap<String, SimpleMessage>>,
+    pub history: ParkingLock<HashMap<String, Vec<SimpleMessage>>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")] // 💡 Tauri 最佳实践：自动将 snake_case 转为前端的 camelCase
+pub struct ConversationDBFull {
+    pub id: i64,
+    pub conversation_id: String,
+    pub name: String,
+    pub isolated: bool,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub deleted_at: Option<OffsetDateTime>,
+}
+
+pub struct ConversationStateDBIn {
+    pub conversation_id: String,
+    pub isolated: bool,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }

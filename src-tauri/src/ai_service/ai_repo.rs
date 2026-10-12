@@ -1,4 +1,4 @@
-use crate::ai_service::structs::{ChatMessageDbIn, ChatMessageDbOut, Prompt, PromptDBOut};
+use crate::ai_service::structs::{ChatMessageDbIn, ChatMessageDbOut, ConversationDBFull, Prompt, PromptDBOut};
 use crate::db_init::initializer_sq::get_db_pool;
 use log::info;
 use sqlx::{Pool, Sqlite, SqliteConnection, SqlitePool};
@@ -12,14 +12,14 @@ pub async fn save_chat_message(
         INSERT INTO chat_messages (
             conversation_id, message_id, message, role, isolated, prompt_id, created_at
         )
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
          RETURNING
             id,
             conversation_id,
             message_id,
             message,
             role,
-            prompt_id,
+            prompt_id
     "#;
 
     let inserted_msg = sqlx::query_as::<_, ChatMessageDbOut>(sql)
@@ -115,6 +115,80 @@ pub async fn get_all_prompts(pool: &Pool<Sqlite>) -> Result<Vec<PromptDBOut>, sq
     .await?;
 
     Ok(prompts)
+}
+
+
+impl ConversationDBFull {
+    /// 1. 获取所有没有被删除的 Conversation (按创建时间倒序排列)
+    pub async fn get_all_active(pool: &SqlitePool) -> Result<Vec<Self>, sqlx::Error> {
+        let conversations = sqlx::query_as::<_, Self>(
+            r#"
+            SELECT id, conversation_id, name, isolated, created_at, deleted_at
+            FROM conversation
+            WHERE deleted_at IS NULL
+            ORDER BY created_at DESC
+            "#,
+        )
+            .fetch_all(pool)
+            .await?;
+
+        Ok(conversations)
+    }
+
+    /// 2. 根据 id 获取 Conversation (仅获取未删除的)
+    pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Self>, sqlx::Error> {
+        let conversation = sqlx::query_as::<_, Self>(
+            r#"
+            SELECT id, conversation_id, name, isolated, created_at, deleted_at
+            FROM conversation
+            WHERE id = ? AND deleted_at IS NULL
+            "#,
+        )
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+
+        Ok(conversation)
+    }
+
+    /// 3. 根据 id 修改 name
+    /// 返回 bool：true 表示更新成功，false 表示未找到该记录或记录已被删除
+    pub async fn update_name(pool: &SqlitePool, id: i64, new_name: &str) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            UPDATE conversation
+            SET name = ?
+            WHERE id = ? AND deleted_at IS NULL
+            "#,
+        )
+            .bind(new_name)
+            .bind(id)
+            .execute(pool)
+            .await?;
+
+        // rows_affected() > 0 表示实际更新了至少一行数据
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// 4. 根据 id 设置删除时间 (软删除)
+    /// 返回 bool：true 表示删除成功
+    pub async fn soft_delete(pool: &SqlitePool, id: i64) -> Result<bool, sqlx::Error> {
+        let now = OffsetDateTime::now_utc();
+
+        let result = sqlx::query(
+            r#"
+            UPDATE conversation
+            SET deleted_at = ?
+            WHERE id = ? AND deleted_at IS NULL
+            "#,
+        )
+            .bind(now)
+            .bind(id)
+            .execute(pool)
+            .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
 }
 
 #[cfg(test)]

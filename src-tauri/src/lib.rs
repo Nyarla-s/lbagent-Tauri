@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use log::{error, info, LevelFilter};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+use parking_lot::Mutex as ParkingLock;
 
 use crate::ai_service::structs::ChatState;
 use api::lb_api::{lb_auth, market_tem, set_market};
@@ -36,7 +37,7 @@ pub fn run() {
                 .try_init();
             // 2. 注入到 Tauri 状态管理器
             app.manage(ChatState {
-                history: Mutex::new(HashMap::new()),
+                history: ParkingLock::new(HashMap::new()),
             });
 
             // 如果有其他状态，也在这里一并注入
