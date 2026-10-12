@@ -4,6 +4,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { ChatMessage, BackMessage, Prompt } from '@/types/chat';
+import { handleInvokeError } from '@/lib/utils';
 
 /**
  * 聊天请求参数（对应 Rust 端的 ChatRequestDto）
@@ -38,27 +39,52 @@ export async function sendMessage(
         sysPromptId
     };
     
-    return invoke<BackMessage>('chat_with_agent_comp', {
-        chatPayload
-    });
+    try {
+        return await invoke<BackMessage>('chat_with_agent_comp', {
+            chatPayload
+        });
+    } catch (err) {
+        const errorResponse = handleInvokeError(err);
+        throw errorResponse;
+    }
 }
 
 
 export async function getChatHistory(): Promise<ChatMessage[]> {
-  return invoke<ChatMessage[]>('get_chat_history');
+  try {
+    return await invoke<ChatMessage[]>('get_chat_history');
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }
 
 
 export async function auth(): Promise<String> {
-  return invoke<String>('lb_auth');
+  try {
+    return await invoke<String>('lb_auth');
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }
 
 export async function listAiProviders(): Promise<string[]> {
-  return invoke<string[]>('list_ai_providers');
+  try {
+    return await invoke<string[]>('list_ai_providers');
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }
 
 export async function listAiModels(provider: string): Promise<string[]> {
-  return invoke<string[]>('list_llm_by_provider', { provider });
+  try {
+    return await invoke<string[]>('list_llm_by_provider', { provider });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }
 
 /**
@@ -66,7 +92,12 @@ export async function listAiModels(provider: string): Promise<string[]> {
  * 对应 Rust 端的 get_all_prompts command
  */
 export async function getAllPrompts(): Promise<Prompt[]> {
-  return invoke<Prompt[]>('get_all_prompts');
+  try {
+    return await invoke<Prompt[]>('get_all_prompts');
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }
 
 /**
@@ -75,5 +106,10 @@ export async function getAllPrompts(): Promise<Prompt[]> {
  * 返回新创建或更新的 prompt 的 id
  */
 export async function addOrUpdatePrompt(prompt: Prompt): Promise<number> {
-  return invoke<number>('add_or_update_a_prompt', { promptPayload: prompt });
+  try {
+    return await invoke<number>('add_or_update_a_prompt', { promptPayload: prompt });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
 }

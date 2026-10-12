@@ -42,3 +42,10 @@ export interface Prompt {
   summary: string;
   content: string;
 }
+
+/** 后端返回的错误结构（与 Rust ErrorResponse 对齐） */
+export interface ErrorResponse {
+  code: number;
+  message: string;
+  trace_id?: string;
+}

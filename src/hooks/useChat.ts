@@ -5,7 +5,7 @@
  */
 import { useState, useCallback, useRef } from 'react';
 import { sendMessage } from '@/api/ai';
-import type { ChatMessage } from '@/types/chat';
+import type { ChatMessage, ErrorResponse } from '@/types/chat';
 
 /** 生成唯一的会话 ID */
 function generateConversationId(): string {
@@ -43,6 +43,16 @@ export function useChat() {
     setInputValue('');
     setLoading(true);
 
+    // 添加一个 loading 状态的 assistant 消息
+    const loadingMessage: ChatMessage = {
+      id: `loading-${Date.now()}`,
+      content: '',
+      role: 'assistant',
+      conversation_id,
+      sys_prompt: " ",
+    };
+    setMessages(prev => [...prev, loadingMessage]);
+
     try {
       const backMessage = await sendMessage(
         userContent,
@@ -62,17 +72,36 @@ export function useChat() {
           sys_prompt: " ",
       };
 
-      setMessages(prev => [...prev, assistantMessage]);
+      // 替换 loading 消息为真实的 assistant 消息
+      setMessages(prev => {
+        const newMessages = [...prev];
+        const loadingIndex = newMessages.findIndex(m => m.id === loadingMessage.id);
+        if (loadingIndex !== -1) {
+          newMessages[loadingIndex] = assistantMessage;
+        }
+        return newMessages;
+      });
     } catch (err) {
-      // 后端调用失败时，插入一条错误提示消息
+      // 后端调用失败时，错误已在 API 层打印到控制台
+      // 这里替换 loading 消息为错误提示消息
+      const errorResponse = err as ErrorResponse;
       const errorMessage: ChatMessage = {
         id: `error-${Date.now()}`,
-        content: `发送失败: ${err instanceof Error ? err.message : String(err)}`,
+        content: `发送失败: [${errorResponse.code}] ${errorResponse.message}`,
         role: 'assistant',
         conversation_id,
           sys_prompt: " ",
       };
-      setMessages(prev => [...prev, errorMessage]);
+
+      // 替换 loading 消息为错误消息
+      setMessages(prev => {
+        const newMessages = [...prev];
+        const loadingIndex = newMessages.findIndex(m => m.id === loadingMessage.id);
+        if (loadingIndex !== -1) {
+          newMessages[loadingIndex] = errorMessage;
+        }
+        return newMessages;
+      });
     } finally {
       setLoading(false);
     }

@@ -48,18 +48,25 @@ export function ChatPanel({ aiConfig }: ChatPanelProps) {
             开始对话吧 👋
           </div>
         )}
-        {messages.map((msg) => (
-          <ChatItem
-            key={msg.id}
-            placement={msg.role === 'user' ? 'right' : 'left'}
-            avatar={{
-              avatar: msg.role === 'user' ? '🧑' : '🤖',
-            }}
-            message={msg.content}
-            className={`text-foreground ${themeMode === 'light' ? 'chat-item-light' : ''}`}
-            loading={loading && msg === messages[messages.length - 1] && msg.role === 'assistant' && !msg.content.startsWith('发送失败:')}
-          />
-        ))}
+        {messages.map((msg) => {
+          // 判断是否是 loading 消息（最后一条 assistant 消息且内容为空）
+          const isLoadingMessage = loading && 
+            msg.role === 'assistant' && 
+            msg.id.startsWith('loading-');
+          
+          return (
+            <ChatItem
+              key={msg.id}
+              placement={msg.role === 'user' ? 'right' : 'left'}
+              avatar={{
+                avatar: msg.role === 'user' ? '🧑' : '🤖',
+              }}
+              message={msg.content}
+              className={`text-foreground ${themeMode === 'light' ? 'chat-item-light' : ''}`}
+              loading={isLoadingMessage}
+            />
+          );
+        })}
         {/* 滚动锚点 */}
         <div ref={messagesEndRef} />
       </div>
@@ -72,6 +79,7 @@ export function ChatPanel({ aiConfig }: ChatPanelProps) {
           onSend={handleSend}
           placeholder="输入消息，按 Enter 发送..."
           autoSize={{ minRows: 2, maxRows: 4 }}
+          disabled={loading}
         />
       </div>
     </div>
