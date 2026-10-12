@@ -1,11 +1,11 @@
 use crate::ai_service::structs::LLMConfig;
-use anyhow::{Context, Result};
+use crate::custom_err::apperror::AppError;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
-use tokio::sync::{OnceCell, RwLock};
+use tokio::sync::OnceCell;
 
 pub static API_KEYS: LazyLock<HashMap<String, LLMConfig>> =
     LazyLock::new(|| load_api_key_from_env().expect("Failed to load API keys from env"));
@@ -20,7 +20,7 @@ pub fn get_models_or_empty(key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-async fn fetch_models() -> Result<HashMap<String, Vec<String>>> {
+async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
     let mut res = HashMap::new();
 
     for (_key, cfg) in API_KEYS.iter() {
@@ -50,9 +50,12 @@ static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .expect("Failed to build HTTP client")
 });
 
-pub async fn initialize_llm_cfg() -> Result<bool> {
+pub async fn initialize_llm_cfg() -> Result<bool, AppError> {
     let _ = API_KEYS.get("key");
-    MODEL_LISTS.get_or_try_init(fetch_models).await?;
+    MODEL_LISTS
+        .get_or_try_init(fetch_models)
+        .await
+        .map_err(|e| AppError::Unknown(format!("获取模型列表失败 {}", e)))?;
     Ok(true)
 }
 
@@ -64,16 +67,17 @@ struct LLMCfgs {
 }
 
 //  返回提供者和对应的配置
-fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>> {
+fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>, AppError> {
     let api_key_parent = dirs_next::home_dir()
-        .context("Failed to get home directory")?
+        .expect("读取配置失败")
         .join(".lb_agent")
         .join("llm_key");
+
     let cfg_path = api_key_parent.join("keys.toml");
 
-    let content = fs::read_to_string(&cfg_path)
-        .with_context(|| format!("Error loading llm Key from {}", api_key_parent.display()))?;
-    let app_config: LLMCfgs = toml::from_str(&content)?;
+    let content = fs::read_to_string(&cfg_path)?;
+    let app_config: LLMCfgs = toml::from_str(&content)
+        .map_err(|e| AppError::Unknown(format!("读取toml 配置失败{} ", e)))?;
     let res: HashMap<String, LLMConfig> = app_config
         .cfgs
         .into_iter()

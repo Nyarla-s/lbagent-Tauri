@@ -1,4 +1,8 @@
 use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use time::OffsetDateTime;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct BuiltInApiInfo {
@@ -61,4 +65,99 @@ fn completions_url_default_set() -> String {
 
 fn responses_url_default_set() -> String {
     "/responses".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+
+pub struct ChatMessageDbOut {
+    pub id: i64,
+    pub conversation_id: String,
+    pub message_id: i64,
+    pub message: String,
+    pub role: String,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct ChatMessageDbIn {
+    pub conversation_id: String,
+    pub message_id: i64,
+    pub message: String,
+    pub role: String,
+    pub isolated: bool,
+    pub prompt_id: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBIn {
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBOut {
+    pub id: i64,
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+/// 数据库查询返回的完整消息结构
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")] // 💡 Tauri 最佳实践：自动将 snake_case 转为前端的 camelCase
+pub struct ChatMessageDBFull {
+    pub id: i64,
+    pub conversation_id: String,
+    pub message_id: i64,
+    pub message: String,
+    pub role: String,
+    pub isolated: bool,
+    pub system_prompt_id: Option<i32>,
+
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub deleted_at: Option<OffsetDateTime>,
+}
+
+// 每轮新对话都生成一个 conversion_id, 每次都携带. 前端每次只传最新的一条对话
+// TODO 根据剩余最大上下文窗口近似压缩上下文
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct BackMessage {
+    pub(crate) msg: String,
+    pub(crate) id: i64,
+    pub(crate) role: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatRequestDto {
+    pub(crate) conversion_id: String,
+    pub(crate) user_message: String,
+    pub(crate) provider: String,
+    pub(crate) model_name: String,
+    pub(crate) sys_prompt: String,
+    pub(crate) sys_prompt_id: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Prompt {
+    pub id: Option<i64>,
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct SimpleMessage {
+    role: String,
+    content: String,
+}
+
+pub struct ChatState {
+    pub history: Mutex<HashMap<String, SimpleMessage>>,
 }

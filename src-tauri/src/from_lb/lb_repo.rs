@@ -1,57 +1,13 @@
-use crate::tool::common_tool::{extract_fiscal_info, json_value2string, kind_to_str};
+use crate::from_lb::lb_data_tools::{extract_fiscal_info, json_value2string, kind_to_str};
+pub(crate) use crate::from_lb::lb_structs::{
+    BaseFinancialDataRow, OptionQuoteRow, SubStockRatingsRow, SubValuationSumRow, ValuationSumRow,
+};
 use longbridge::fundamental::{FinancialReportKind, StockRatings};
 use longbridge::quote::OptionQuote;
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite, SqlitePool};
+use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
-
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct OptionQuoteRow {
-    pub id: Option<i64>,
-    /// Security code
-    pub symbol: String,
-    /// Latest price
-    pub last_done: String,
-    /// Yesterday's close
-    pub prev_close: String,
-    /// Open
-    pub open: String,
-    /// High
-    pub high: String,
-    /// Low
-    pub low: String,
-    /// Time of latest price
-    #[serde(with = "time::serde::rfc3339")]
-    pub timestamp: OffsetDateTime,
-    /// Volume
-    pub volume: i64,
-    /// Turnover
-    pub turnover: String,
-    /// Security trading status
-    pub trade_status: String,
-    /// Implied volatility
-    pub implied_volatility: String,
-    /// Number of open positions
-    pub open_interest: i64,
-    /// Exprity date
-    pub expiry_date: Date,
-    /// Strike price
-    pub strike_price: String,
-    /// Contract multiplier
-    pub contract_multiplier: String,
-    /// Option type
-    pub contract_type: String,
-    /// Contract size
-    pub contract_size: String,
-    /// Option direction
-    pub direction: String,
-    /// Underlying security historical volatility of the option
-    pub historical_volatility: String,
-    /// Underlying security symbol of the option
-    pub underlying_symbol: String,
-}
 
 pub async fn add_option_quote_batch(
     quotes: &Vec<OptionQuoteRow>,
@@ -118,49 +74,6 @@ pub async fn add_option_quote_batch(
     });
     qb.build().execute(pool).await?;
     Ok(len as u64)
-}
-
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, sqlx::FromRow)]
-pub struct BaseFinancialDataRow {
-    pub symbol: String,
-
-    /// 保存时间戳，建议使用毫秒或秒，但必须统一
-    pub save_time: i64,
-
-    /// 类别：bs、cf、is 等
-    pub kind: String,
-
-    /// 指标字段
-    pub indicator: String,
-
-    /// 行业排名
-    pub industry_ranking: Option<String>,
-
-    /// 货币
-    pub currency: Option<String>,
-
-    /// 报告期标签，例如：FY 2024
-    pub period: String,
-
-    /// 财政年度
-    pub year: Option<i32>,
-
-    pub quarter_str: Option<String>,
-
-    /// 报告期结束时间
-    pub fp_end: Option<String>,
-
-    /// 报告值，以字符串保存，避免浮点数精度丢失
-    pub value: Option<String>,
-
-    /// 比率值，以字符串保存，避免浮点数精度丢失
-    pub ratio: Option<String>,
-
-    /// 比率值是否为百分比
-    pub percent: bool,
-
-    /// 同比增长率，以字符串保存，避免浮点数精度丢失
-    pub yoy: Option<String>,
 }
 
 pub async fn add_base_financial_data_batch(
@@ -333,50 +246,13 @@ pub async fn batch_insert_stock_ratings(
             row.industry_mean_score,
             row.industry_median_score,
         )
-            .execute(&mut *tx)
-            .await?;
+        .execute(&mut *tx)
+        .await?;
     }
 
     // 4. 提交事务
     tx.commit().await?;
     Ok(len as u64)
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct SubStockRatingsRow {
-    /// 对应的stock rating 格式 symbol_reportperiodyear_reportperiodstr
-    pub stock_rating_key: String,
-
-    /// RatingCategory kind
-    pub rating_type: i32,
-
-    /// RatingIndicator name
-    pub indicator_name: String,
-
-    /// RatingIndicator score
-    #[serde(default)]
-    pub indicator_score: String,
-
-    /// RatingIndicator Letter
-    #[serde(default)]
-    pub indicator_letter: String,
-
-    /// RatingLeafIndicator name
-    pub sub_indicator_name: String,
-
-    /// RatingLeafIndicator value
-    #[serde(default)]
-    pub sub_indicator_value: String,
-
-    /// RatingLeafIndicator value_type  hint, e.g. `"percent"`
-    #[serde(default)]
-    pub sub_indicator_value_type: String,
-
-    #[serde(default)]
-    pub sub_indicator_score: String,
-    /// Letter grade
-    #[serde(default)]
-    pub sub_indicator_letter: String,
 }
 
 pub async fn batch_insert_sub_stock_ratings(
@@ -417,21 +293,6 @@ pub async fn batch_insert_sub_stock_ratings(
     Ok(len as u64)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ValuationSumRow {
-    pub symbol: String,
-    // pe、pb、ps、dvd_yld
-    pub kind: String,
-    // save time
-    pub timestamp: OffsetDateTime,
-
-    pub high_value: Option<Decimal>,
-    pub middle_value: Option<Decimal>,
-    pub low_value: Option<Decimal>,
-
-    pub desc: String,
-}
-
 pub async fn batch_insert_stock_sum_valuations(
     pool: &Pool<Sqlite>,
     data_list: &Vec<ValuationSumRow>,
@@ -464,16 +325,6 @@ pub async fn batch_insert_stock_sum_valuations(
     }
 
     Ok(total_rows_affected)
-}
-
-pub struct SubValuationSumRow {
-    pub symbol: String,
-    // pe、pb、ps、dvd_yld
-    pub kind: String,
-
-    pub timestamp: OffsetDateTime,
-
-    pub value: Option<Decimal>,
 }
 
 pub async fn batch_insert_stock_sub_valuations(
@@ -1126,40 +977,12 @@ pub async fn upsert_by_attribute(
             date = datetime('now', 'localtime')
         "#,
     )
-        .bind(attribute)
-        .bind(new_cfg)
-        .execute(pool)
-        .await?;
+    .bind(attribute)
+    .bind(new_cfg)
+    .execute(pool)
+    .await?;
 
     Ok(())
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct ChatMessageDbOut {
-    pub id: i64,
-    pub conversation_id: String,
-    pub message_id: i64,
-    pub message: String,
-    pub role: String,
-}
-
-/// 数据库查询返回的完整消息结构
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-#[serde(rename_all = "camelCase")] // 💡 Tauri 最佳实践：自动将 snake_case 转为前端的 camelCase
-pub struct ChatMessageDBFull {
-    pub id: i64,
-    pub conversation_id: String,
-    pub message_id: i64,
-    pub message: String,
-    pub role: String,
-    pub isolated: bool,
-    pub system_prompt_id: Option<i32>,
-
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
-
-    #[serde(with = "time::serde::rfc3339::option")]
-    pub deleted_at: Option<OffsetDateTime>,
 }
 
 pub async fn get_max_id_by_conversation_id(
@@ -1170,80 +993,24 @@ pub async fn get_max_id_by_conversation_id(
         sqlx::query_scalar::<_, i64>(
             "SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?",
         )
-            .bind(conversation_id)
-            .fetch_one(pool)
-            .await?,
+        .bind(conversation_id)
+        .fetch_one(pool)
+        .await?,
     );
 
     Ok(max_id.unwrap_or(0))
 }
 
-pub async fn insert_chat_message(
-    pool: &Pool<Sqlite>,
-    conversation_id: &str,
-    message: &str,
-    role: &str,
-    system_prompt_id: i64,
-) -> Result<ChatMessageDbOut, sqlx::Error> {
-    // 1. 开启事务：保证 message_id 的单调递增和并发安全
-    let mut tx = pool.begin().await?;
-
-    // 2. 获取当前会话最大的 message_id
-    // 注意：使用 fetch_optional 防止表为空时出错
-    let max_id: Option<(i64,)> =
-        sqlx::query_as("SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?1")
-            .bind(conversation_id)
-            .fetch_optional(&mut *tx)
-            .await?;
-
-    // 如果没有任何消息，从 0 开始；否则在最大值基础上 +1
-    let next_message_id = max_id.map_or(0, |row| row.0 + 1);
-
-    // 3. 【避坑】在 Rust 端生成当前时间
-    // 不要依赖 SQLite 的 DEFAULT CURRENT_TIMESTAMP，因为它生成的格式是 "YYYY-MM-DD HH:MM:SS"
-    // 而 time crate 的 OffsetDateTime 默认期望 RFC3339 格式 ("YYYY-MM-DDTHH:MM:SSZ")
-    // 在 Rust 端生成可以确保存入和读取的格式绝对一致，避免 RETURNING 映射时报错。
-    let now = OffsetDateTime::now_utc();
-
-    // 4. 执行插入并使用 RETURNING 返回完整数据
-    let sql = r#"
-        INSERT INTO chat_messages (
-            conversation_id, message_id, message, role, prompt_id, created_at
-        )
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-         RETURNING
-            id,
-            conversation_id,
-            message_id,
-            message,
-            role
-    "#;
-
-    let inserted_msg = sqlx::query_as::<_, ChatMessageDbOut>(sql)
-        .bind(conversation_id)
-        .bind(next_message_id)
-        .bind(message)
-        .bind(role)
-        .bind(system_prompt_id)
-        .bind(now)
-        .fetch_one(&mut *tx)
-        .await?;
-
-    // 5. 提交事务
-    tx.commit().await?;
-
-    Ok(inserted_msg)
-}
-
 pub async fn get_cfg_by_attribute(
     pool: &Pool<Sqlite>,
     attribute: &str,
-) -> Result<String, sqlx::Error> {
+) -> Result<Option<String>, sqlx::Error> {
     // query_scalar 专门用于查询单列，直接返回 String
-    let cfg: String = sqlx::query_scalar("SELECT cfg FROM lb_agent_set_cfg WHERE attribute = ?")
-        .bind(attribute)
-        .fetch_one(pool) // 找不到时会抛出 RowNotFound 错误
-        .await?;
+    let cfg: Option<String> =
+        sqlx::query_scalar("SELECT cfg FROM lb_agent_set_cfg WHERE attribute = ?")
+            .bind(attribute)
+            .fetch_optional(pool) // 找不到时会抛出 RowNotFound 错误
+            .await?;
 
     Ok(cfg)
 }
@@ -1263,94 +1030,19 @@ pub struct PromptDBOut {
     pub content: String,
 }
 
-pub async fn insert_prompt(
-    pool: &Pool<Sqlite>,
-    name: &str,
-    summary: &str,
-    content: &str,
-) -> Result<i64, sqlx::Error> {
-    let result = sqlx::query("INSERT INTO prompts (name, summary, content) VALUES (?, ?, ?)")
-        .bind(name)
-        .bind(summary)
-        .bind(content)
-        .execute(pool)
-        .await?;
-    Ok(result.last_insert_rowid())
-}
-
-/// 根据 id 查找 prompt
-pub async fn get_prompt_by_id(pool: &Pool<Sqlite>, id: i64) -> Result<PromptDBOut, sqlx::Error> {
-    let prompt = sqlx::query_as::<_, PromptDBOut>(
-        "SELECT id, name, summary, content FROM prompts WHERE id = ?",
-    )
-        .bind(id)
-        .fetch_one(pool)
-        .await?;
-
-    Ok(prompt)
-}
-
-/// 根据 name 查找 prompt
-pub async fn get_prompt_by_name(
-    pool: &Pool<Sqlite>,
-    name: &str,
-) -> Result<PromptDBOut, sqlx::Error> {
-    let prompt = sqlx::query_as::<_, PromptDBOut>(
-        "SELECT id, name, summary, content FROM prompts WHERE name = ?",
-    )
-        .bind(name)
-        .fetch_one(pool)
-        .await?;
-
-    Ok(prompt)
-}
-
-/// 全量获取所有 prompt 记录
-pub async fn get_all_prompts(pool: &Pool<Sqlite>) -> Result<Vec<PromptDBOut>, sqlx::Error> {
-    let prompts = sqlx::query_as::<_, PromptDBOut>(
-        "SELECT id, name, summary, content FROM prompts ORDER BY id ASC",
-    )
-        .fetch_all(pool)
-        .await?;
-
-    Ok(prompts)
-}
-
-pub async fn update_prompt_by_id(
-    pool: &SqlitePool,
-    id: i64,
-    name: &str,
-    summary: &str,
-    content: &str,
-) -> Result<PromptDBOut, sqlx::Error> {
-    // 使用 RETURNING 语法，在更新的同时直接返回更新后的行，避免了一次额外的 SELECT 查询
-    let updated_prompt = sqlx::query_as::<_, PromptDBOut>(
-        "UPDATE prompts
-         SET name = ?, summary = ?, content = ?
-         WHERE id = ?
-         RETURNING id, name, summary, content"
-    )
-        .bind(name)
-        .bind(summary)
-        .bind(content)
-        .bind(id)
-        .fetch_one(pool)
-        .await?;
-
-    Ok(updated_prompt)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*; // 引用当前文件的代码
     use crate::db_init::initializer_sq::create_db;
-    use crate::tool::common_tool::{
+
+    use crate::from_lb::lb_data_tools::{
         option_quote2option_quote_row, parse_financial_json, stock_rating2sub_stock_ratings_row,
         valuation_data2valuation_sum_row, valuation_metric_data2sub_valuation_row,
     };
-    use crate::tool::test_data::{
+    use crate::from_lb::test_data::{
         BASETESTDATAAPPL, OPTION_TEST_DATA, RATINGSUMTESTDATA, VALUATION,
     };
+
     use longbridge::fundamental::ValuationData;
     use longbridge::quote::OptionQuote;
     use serde_json::from_str;
@@ -1367,7 +1059,7 @@ mod tests {
             &option_quote2option_quote_row(&test_data),
             &create_db().await.unwrap(),
         )
-            .await;
+        .await;
         match res {
             Ok(rows) => {
                 println!("{}", rows);
@@ -1472,7 +1164,7 @@ mod tests {
             Some("Q2"),
             Some(FinancialReportKind::BalanceSheet),
         )
-            .await;
+        .await;
         match res {
             Ok(rows) => {
                 println!("total {}", rows.len())
@@ -1789,31 +1481,5 @@ mod tests {
         assert_eq!(res.total, 34);
         assert_eq!(res.total_pages, 17);
         assert!(res.has_next);
-    }
-
-    #[tokio::test]
-    async fn test_insert_prompt_success() {
-        let pool = &create_db().await.unwrap();
-
-        let name = "test_prompt";
-        let summary = "This is a test summary";
-        let content = "This is the test content";
-
-        // 1. 测试首次插入，验证返回的 ID 为 1
-        let id = insert_prompt(&pool, name, summary, content)
-            .await
-            .expect("Insert should succeed");
-
-        // 2. 从数据库查询，验证数据是否真正落库且内容一致
-        let row: (String, String, String) =
-            sqlx::query_as("SELECT name, summary, content FROM prompts WHERE id = ?")
-                .bind(id)
-                .fetch_one(pool)
-                .await
-                .expect("Failed to fetch inserted row");
-
-        assert_eq!(row.0, name);
-        assert_eq!(row.1, summary);
-        assert_eq!(row.2, content);
     }
 }

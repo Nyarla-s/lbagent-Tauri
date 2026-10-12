@@ -38,7 +38,10 @@ open = "5.0"
 rig = "0.44.0"
 parking_lot = "0.12.5"
 rig-core = "0.44.0"
-
+thiserror = "1.0"
+tracing = "0.1.44"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "tracing-log"] }
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1
