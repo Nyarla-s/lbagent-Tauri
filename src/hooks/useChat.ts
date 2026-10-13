@@ -12,6 +12,9 @@ function generateConversationId(): string {
   return `conv-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
 
+/** Loading 占位消息的固定 ID */
+const LOADING_MSG_ID = 'loading-pending';
+
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -58,7 +61,7 @@ export function useChat() {
 
     // 添加一个 loading 状态的 assistant 消息
     const loadingMessage: ChatMessage = {
-      id: `loading-${Date.now()}`,
+      id: LOADING_MSG_ID,
       content: '',
       role: 'assistant',
       conversation_id,
@@ -153,11 +156,22 @@ export function useChat() {
         sys_prompt: '',
       }));
       
+      // 检查该对话是否有正在处理的请求，如果有则追加 loading 占位消息
+      if (loadingMap.get(conversationId)) {
+        chatMessages.push({
+          id: LOADING_MSG_ID,
+          content: '',
+          role: 'assistant',
+          conversation_id: conversationId,
+          sys_prompt: '',
+        });
+      }
+      
       setMessages(chatMessages);
     } catch (err) {
       console.error('Failed to load messages:', err);
     }
-  }, []);
+  }, [loadingMap]);
 
   return {
     messages,
