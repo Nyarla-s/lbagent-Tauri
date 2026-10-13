@@ -16,6 +16,7 @@ interface ChatRequestDto {
   modelName: string;
   sysPrompt: string;
   sysPromptId: number | null;
+  id?: number | null;
 }
 
 /**
@@ -28,7 +29,8 @@ export async function sendMessage(
     provider: string,
     modelName: string,
     sysPrompt: string,
-    sysPromptId: number | null
+    sysPromptId: number | null,
+    id?: number | null
 ): Promise<BackMessage> {
     const chatPayload: ChatRequestDto = {
         conversionId,
@@ -36,7 +38,8 @@ export async function sendMessage(
         provider,
         modelName,
         sysPrompt,
-        sysPromptId
+        sysPromptId,
+        id
     };
     
     try {

@@ -20,7 +20,7 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
   const { messages, inputValue, setInputValue, send, loading, conversationId } = chat;
   const { themeMode } = useTheme();
   const { currentConfig, selectedPrompt } = aiConfig;
-  const { addConversation, updateConversationByConversationId, selectedConversationId } = conversation;
+  const { addConversation, updateConversationByConversationId, selectedConversationId, conversations } = conversation;
   
   // 跟踪是否已添加当前对话到列表
   const [hasAddedToList, setHasAddedToList] = useState(false);
@@ -66,11 +66,17 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
   }, [conversationId]);
 
   const handleSend = async () => {
+    // 根据 conversationId 查找对话列表中对应项的 id
+    const currentConversation = conversations.find(
+      c => c.conversationId === conversationId
+    );
+
     const backMessage = await send(
       currentConfig.provider,
       currentConfig.model,
       currentConfig.sysPrompt,
-      selectedPrompt?.id ?? null
+      selectedPrompt?.id ?? null,
+      currentConversation?.id ?? null
     );
 
     // 如果后端返回了 conversation 信息，更新当前会话的 id 和 name

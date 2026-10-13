@@ -35,7 +35,8 @@ export function useChat() {
     provider: string,
     model: string,
     sys_prompt: string,
-    sys_prompt_id: number | null
+    sys_prompt_id: number | null,
+    id?: number | null
   ): Promise<import('@/types/chat').BackMessage | null> => {
     if (!inputValue.trim() || loading) return null;
 
@@ -72,7 +73,8 @@ export function useChat() {
         provider,
         model,
         sys_prompt,
-        sys_prompt_id
+        sys_prompt_id,
+        id
       );
 
       // 将 BackMessage 转换为 ChatMessage
