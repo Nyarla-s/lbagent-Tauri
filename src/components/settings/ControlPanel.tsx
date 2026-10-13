@@ -10,14 +10,18 @@ import { Combobox } from '@/components/ui/combobox';
 import { useAuth } from '@/hooks/control';
 import { useTheme } from '@/hooks/useTheme';
 import { useAIConfig } from '@/hooks/useAIConfig';
-import { Sun, Moon, RefreshCw, Plus, Pencil } from 'lucide-react';
+import { useConversation } from '@/hooks/useConversation';
+import { useChat } from '@/hooks/useChat';
+import { Sun, Moon, RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react';
 import { PromptDialog } from './PromptDialog';
 
 interface ControlPanelProps {
   aiConfig: ReturnType<typeof useAIConfig>;
+  conversation: ReturnType<typeof useConversation>;
+  chat: ReturnType<typeof useChat>;
 }
 
-export function ControlPanel({ aiConfig }: ControlPanelProps) {
+export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps) {
   const { login, logout, loading, error, isAuthenticated } = useAuth();
   const { themeMode, toggleTheme } = useTheme();
   const {
@@ -35,7 +39,16 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
     changePrompt,
     refreshModels,
     refreshPrompts,
+    switchConversation,
   } = aiConfig;
+
+  const {
+    conversations,
+    selectedConversationId,
+    addConversation,
+    deleteConversation,
+    selectConversation,
+  } = conversation;
 
   // 弹窗状态
   const [promptDialogOpen, setPromptDialogOpen] = useState(false);
@@ -68,18 +81,82 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
   };
 
   return (
-    <div className="w-80 flex-shrink-0 flex flex-col gap-4">
-      <Card className={`${themeMode === 'light' ? 'bg-card shadow-lg' : 'bg-secondary/50'} border-border h-full flex flex-col transition-shadow`}>
-        <CardHeader>
-          <CardTitle className="text-card-foreground">系统设置</CardTitle>
+    <div className="w-80 flex-shrink-0 flex flex-col gap-4 h-full">
+      {/* 会话列表 */}
+      <Card className={`${themeMode === 'light' ? 'bg-card shadow-lg' : 'bg-secondary/50'} border-border transition-shadow flex-1 min-h-0 flex flex-col`}>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-card-foreground">会话列表</CardTitle>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 w-7 p-0"
+            onClick={() => {
+              // 创建新对话
+              const conversationId = `conv-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+              const newConversation = {
+                id: Date.now(),
+                conversationId,
+                name: '新对话',
+                createdAt: new Date().toISOString(),
+              };
+              addConversation(newConversation);
+              chat.clearMessages(conversationId);
+              switchConversation(conversationId);
+            }}
+            title="新增对话"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
         </CardHeader>
-          <CardContent className="flex flex-col gap-4 flex-1">
+        <CardContent className="flex-1 min-h-0 overflow-y-auto">
+          {conversations.length > 0 ? (
+            <div className="space-y-1">
+              {conversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  className={`flex items-center justify-between px-3 py-2 text-sm rounded cursor-pointer transition-colors ${
+                    selectedConversationId === conv.id
+                      ? 'bg-accent text-accent-foreground'
+                      : 'text-foreground hover:bg-accent/50'
+                  }`}
+                  onClick={() => {
+                    selectConversation(conv.id);
+                    chat.loadMessages(conv.conversationId);
+                    switchConversation(conv.conversationId);
+                  }}
+                >
+                  <span className="truncate flex-1">{conv.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 ml-2 flex-shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteConversation(conv.id);
+                    }}
+                    title="删除会话"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-sm text-muted-foreground text-center py-4">
+              暂无会话
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
+      <Card className={`${themeMode === 'light' ? 'bg-card shadow-lg' : 'bg-secondary/50'} border-border flex flex-col transition-shadow flex-shrink-0`}>
+          <br></br>
+          <CardContent className="flex flex-col gap-4">
               {/* AI 提供商选择器 */}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">AI 提供商</label>
-                <Select 
-                  value={selectedProvider} 
+                <Select
+                  value={selectedProvider}
                   onValueChange={changeProvider}
                   disabled={loadingProviders}
                 >
@@ -179,7 +256,7 @@ export function ControlPanel({ aiConfig }: ControlPanelProps) {
               )}
 
               {/* 底部按钮区域 */}
-              <div className="mt-auto pt-4 flex gap-2">
+              <div className="mt-auto flex gap-2">
                   <Button
                       variant="outline"
                       className="flex-1 border-border text-foreground hover:bg-accent flex items-center justify-center gap-2"

@@ -18,7 +18,8 @@ export interface ChatMessage {
 export interface BackMessage {
   msg: string;
   id: number;
-  msg_type: string;
+  role: string;
+  conversation?: ConversationResp;
 }
 
 /** 发送消息的请求体 */
@@ -48,4 +49,12 @@ export interface ErrorResponse {
   code: number;
   message: string;
   trace_id?: string;
+}
+
+/** 会话响应结构（对应 Rust 端的 ConversationResp，使用 camelCase） */
+export interface ConversationResp {
+  id: number;
+  conversationId: string;
+  name: string;
+  createdAt: string;
 }

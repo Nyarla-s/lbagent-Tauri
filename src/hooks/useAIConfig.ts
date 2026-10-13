@@ -8,6 +8,12 @@ export interface AIConfig {
   sysPrompt: string;
 }
 
+export interface ConversationAIConfig {
+  provider: string;
+  model: string;
+  promptId: number | null;
+}
+
 export function useAIConfig() {
   // 状态定义
   const [providers, setProviders] = useState<string[]>([]);
@@ -22,6 +28,65 @@ export function useAIConfig() {
   
   // 缓存：存储每个 provider 对应的 models 列表
   const modelsCacheRef = useRef<Map<string, string[]>>(new Map());
+  
+  // 存储每个 conversationId 对应的 AI 配置
+  const conversationConfigsRef = useRef<Map<string, ConversationAIConfig>>(new Map());
+  const currentConversationIdRef = useRef<string>('');
+
+  // 保存当前配置到指定 conversationId
+  const saveConfigForConversation = useCallback((conversationId: string) => {
+    if (!conversationId) return;
+    
+    const config: ConversationAIConfig = {
+      provider: selectedProvider,
+      model: selectedModel,
+      promptId: selectedPrompt?.id ?? null,
+    };
+    conversationConfigsRef.current.set(conversationId, config);
+  }, [selectedProvider, selectedModel, selectedPrompt]);
+
+  // 从指定 conversationId 加载配置
+  const loadConfigForConversation = useCallback((conversationId: string) => {
+    if (!conversationId) return;
+    
+    const config = conversationConfigsRef.current.get(conversationId);
+    if (config) {
+      // 恢复 provider 和 model
+      if (config.provider) {
+        setSelectedProvider(config.provider);
+      }
+      if (config.model) {
+        setSelectedModel(config.model);
+      }
+      // 恢复 prompt
+      if (config.promptId !== null) {
+        const prompt = prompts.find(p => p.id === config.promptId);
+        if (prompt) {
+          setSelectedPrompt(prompt);
+        }
+      }
+    } else {
+      // 如果没有保存的配置，使用默认配置（第一个 provider、第一个 model、第一个 prompt）
+      if (providers.length > 0) {
+        setSelectedProvider(providers[0]);
+      }
+      if (prompts.length > 0) {
+        setSelectedPrompt(prompts[0]);
+      }
+    }
+    
+    currentConversationIdRef.current = conversationId;
+  }, [prompts, providers]);
+
+  // 切换 conversationId 时调用
+  const switchConversation = useCallback((conversationId: string) => {
+    // 保存当前配置
+    if (currentConversationIdRef.current) {
+      saveConfigForConversation(currentConversationIdRef.current);
+    }
+    // 加载新配置
+    loadConfigForConversation(conversationId);
+  }, [saveConfigForConversation, loadConfigForConversation]);
 
   // 初始化：加载所有 providers
   useEffect(() => {
@@ -102,19 +167,37 @@ export function useAIConfig() {
     fetchModels();
   }, [selectedProvider]);
 
-  // 便捷方法：切换 provider
+  // 便捷方法：切换 provider（自动保存到当前 conversationId）
   const changeProvider = useCallback((provider: string) => {
     setSelectedProvider(provider);
+    // 延迟保存，等待 model 可能变化
+    setTimeout(() => {
+      if (currentConversationIdRef.current) {
+        saveConfigForConversation(currentConversationIdRef.current);
+      }
+    }, 0);
   }, []);
 
-  // 便捷方法：切换 model
+  // 便捷方法：切换 model（自动保存到当前 conversationId）
   const changeModel = useCallback((model: string) => {
     setSelectedModel(model);
+    // 延迟保存，等待状态更新
+    setTimeout(() => {
+      if (currentConversationIdRef.current) {
+        saveConfigForConversation(currentConversationIdRef.current);
+      }
+    }, 0);
   }, []);
 
-  // 便捷方法：切换 prompt
+  // 便捷方法：切换 prompt（自动保存到当前 conversationId）
   const changePrompt = useCallback((prompt: Prompt) => {
     setSelectedPrompt(prompt);
+    // 延迟保存，等待状态更新
+    setTimeout(() => {
+      if (currentConversationIdRef.current) {
+        saveConfigForConversation(currentConversationIdRef.current);
+      }
+    }, 0);
   }, []);
 
   // 刷新当前 provider 的模型列表（强制重新请求）
@@ -206,5 +289,7 @@ export function useAIConfig() {
     changePrompt,
     refreshModels,
     refreshPrompts,
+    switchConversation,
+    saveConfigForConversation,
   };
 }

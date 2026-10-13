@@ -3,7 +3,7 @@
  * 封装所有与 Rust 后端的 AI 相关 invoke 调用
  */
 import { invoke } from '@tauri-apps/api/core';
-import type { ChatMessage, BackMessage, Prompt } from '@/types/chat';
+import type { ChatMessage, BackMessage, Prompt, ConversationResp } from '@/types/chat';
 import { handleInvokeError } from '@/lib/utils';
 
 /**
@@ -108,6 +108,45 @@ export async function getAllPrompts(): Promise<Prompt[]> {
 export async function addOrUpdatePrompt(prompt: Prompt): Promise<number> {
   try {
     return await invoke<number>('add_or_update_a_prompt', { promptPayload: prompt });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}
+
+/**
+ * 获取所有会话列表
+ * 对应 Rust 端的 get_all_conversions command
+ */
+export async function getAllConversions(): Promise<ConversationResp[]> {
+  try {
+    return await invoke<ConversationResp[]>('get_all_conversions');
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}
+
+/**
+ * 删除会话
+ * 对应 Rust 端的 delete_conversions command
+ */
+export async function deleteConversions(list: number[]): Promise<number> {
+  try {
+    return await invoke<number>('delete_conversions', { list });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}
+
+/**
+ * 获取指定对话的所有消息
+ * 对应 Rust 端的 get_all_msg_same_con command
+ */
+export async function getAllMessagesByConversationId(conversationId: string): Promise<BackMessage[]> {
+  try {
+    return await invoke<BackMessage[]>('get_all_msg_same_con', { id: conversationId });
   } catch (err) {
     const errorResponse = handleInvokeError(err);
     throw errorResponse;
