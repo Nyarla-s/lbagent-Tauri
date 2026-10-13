@@ -140,7 +140,7 @@ pub struct ChatRequestDto {
     pub model_name: String,
     pub sys_prompt: String,
     pub sys_prompt_id: i64,
-    pub conversion_key_id: Option<i64>,
+    pub id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

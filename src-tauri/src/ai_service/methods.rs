@@ -140,7 +140,7 @@ pub async fn chat_with_agent_competition(
     let prompt = chat_payload.sys_prompt.clone();
     let pool = get_db_pool();
 
-    let conv = if chat_payload.conversion_key_id.is_none() {
+    let conv = if chat_payload.id.is_none() {
         let agent = AgentBuilder::new(model.clone())
             .preamble("你是一个非常善于总结概括的语言大师,将收到的这句话尽量总结概括到8个字")
             .build();
@@ -148,7 +148,10 @@ pub async fn chat_with_agent_competition(
             .prompt(chat_payload.user_message.clone())
             .await
             .map_err(|e| AppError::ThirdPartyAiError(format!("prompt err{}", e)))?;
-        info!("ConversationDBFull  saving start");
+        info!(
+            "ConversationDBFull saving start {} ",
+            chat_payload.conversion_id
+        );
         let con = ConversationDBFull::insert_and_return(
             pool,
             &*chat_payload.conversion_id,
