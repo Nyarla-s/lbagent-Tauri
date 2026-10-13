@@ -2,7 +2,7 @@ use crate::ai_service::methods::{
     add_prompt, chat_with_agent_competition, get_all_prompt_from_db, list_model_by_provider,
     list_providers,
 };
-use crate::ai_service::structs::{BackMessage, ChatRequestDto, ChatState, Prompt};
+use crate::ai_service::structs::{BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt};
 use crate::custom_err::apperror::ErrorResponse;
 
 use tauri::State;
@@ -40,3 +40,8 @@ pub async fn add_or_update_a_prompt(prompt_payload: Prompt) -> Result<i64, Error
 pub async fn get_all_prompts() -> Result<Vec<Prompt>, ErrorResponse> {
     get_all_prompt_from_db().await.map_err(ErrorResponse::from)
 }
+
+// #[tauri::command]
+// pub async fn get_all_conversions() -> Result<Vec<ConversationResp>, ErrorResponse> {
+//
+// }
