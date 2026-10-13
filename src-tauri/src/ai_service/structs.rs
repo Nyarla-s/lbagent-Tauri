@@ -125,21 +125,22 @@ pub struct ChatMessageDBFull {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct BackMessage {
-    pub(crate) msg: String,
-    pub(crate) id: i64,
-    pub(crate) role: String,
-    pub(crate) conversation: Option<ConversationResp>,
+    pub msg: String,
+    pub id: i64,
+    pub role: String,
+    pub conversation: Option<ConversationResp>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatRequestDto {
-    pub(crate) conversion_id: String,
-    pub(crate) user_message: String,
-    pub(crate) provider: String,
-    pub(crate) model_name: String,
-    pub(crate) sys_prompt: String,
-    pub(crate) sys_prompt_id: i64,
+    pub conversion_id: String,
+    pub user_message: String,
+    pub provider: String,
+    pub model_name: String,
+    pub sys_prompt: String,
+    pub sys_prompt_id: i64,
+    pub conversion_key_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

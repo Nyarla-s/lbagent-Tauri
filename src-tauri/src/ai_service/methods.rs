@@ -93,13 +93,7 @@ pub async fn chat_with_agent_competition(
     chat_payload: ChatRequestDto,
 ) -> Result<BackMessage, AppError> {
     info!("chat_payload {:?}", chat_payload);
-    let len = {
-        all_message
-            .history
-            .lock()
-            .get(&*chat_payload.conversion_id)
-            .map_or(0, |v| v.len())
-    };
+
     {
         save_msg_in_state(
             chat_payload.user_message.clone(),
@@ -144,8 +138,9 @@ pub async fn chat_with_agent_competition(
     let model = config.completion(chat_payload.model_name);
 
     let prompt = chat_payload.sys_prompt.clone();
+    let pool = get_db_pool();
 
-    let conv = if len == 0 {
+    let conv = if chat_payload.conversion_key_id.is_none() {
         let agent = AgentBuilder::new(model.clone())
             .preamble("你是一个非常善于总结概括的语言大师,将收到的这句话尽量总结概括到8个字")
             .build();
@@ -153,7 +148,7 @@ pub async fn chat_with_agent_competition(
             .prompt(chat_payload.user_message.clone())
             .await
             .map_err(|e| AppError::ThirdPartyAiError(format!("prompt err{}", e)))?;
-        let pool = get_db_pool();
+        info!("ConversationDBFull  saving start");
         let con = ConversationDBFull::insert_and_return(
             pool,
             &*chat_payload.conversion_id,
