@@ -130,9 +130,18 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
                     variant="ghost"
                     size="sm"
                     className="h-6 w-6 p-0 ml-2 flex-shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
-                      deleteConversation(conv.conversationId);
+                      const { wasSelected, nextConversationId } = await deleteConversation(conv.conversationId);
+                      // 如果删除的是当前选中项，清空消息并加载下一条的消息
+                      if (wasSelected && nextConversationId) {
+                        chat.clearMessages(nextConversationId);
+                        chat.loadMessages(nextConversationId);
+                        switchConversation(nextConversationId);
+                      } else if (wasSelected) {
+                        // 删除的是当前选中项且没有剩余对话，清空消息
+                        chat.clearMessages();
+                      }
                     }}
                     title="删除会话"
                   >
