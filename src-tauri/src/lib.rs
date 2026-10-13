@@ -8,13 +8,16 @@ use std::str::FromStr;
 use std::sync::Mutex;
 
 use log::{error, info, LevelFilter};
+use parking_lot::Mutex as ParkingLock;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
-use parking_lot::Mutex as ParkingLock;
 
 use crate::ai_service::structs::ChatState;
+use crate::api::ai_api::{
+    add_or_update_a_prompt, chat_with_agent_comp, delete_conversions, get_all_conversions,
+    get_all_msg_same_con, get_all_prompts, list_ai_providers, list_llm_by_provider,
+};
 use api::lb_api::{lb_auth, market_tem, set_market};
-use crate::api::ai_api::{add_or_update_a_prompt, chat_with_agent_comp, get_all_prompts, list_ai_providers, list_llm_by_provider};
 
 mod ai_service;
 mod api;
@@ -55,7 +58,10 @@ pub fn run() {
             list_ai_providers,
             chat_with_agent_comp,
             add_or_update_a_prompt,
-            get_all_prompts
+            get_all_prompts,
+            get_all_conversions,
+            delete_conversions,
+            get_all_msg_same_con
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

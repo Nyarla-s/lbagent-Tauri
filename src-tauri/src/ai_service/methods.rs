@@ -1,9 +1,12 @@
 use crate::ai_service::initializer::{get_models_or_empty, initialize_llm_cfg, API_KEYS};
 
 use crate::ai_service::ai_db_service::save_single_chat_message;
-use crate::ai_service::ai_repo::{get_all_prompts, insert_prompt, update_prompt_by_id};
+use crate::ai_service::ai_repo::{
+    get_all_prompts, get_messages_by_conversation_id, insert_prompt, update_prompt_by_id,
+};
 use crate::ai_service::structs::{
-    BackMessage, ChatRequestDto, ChatState, ConversationDBFull, Prompt, SimpleMessage,
+    BackMessage, ChatRequestDto, ChatState, ConversationDBFull, ConversationResp, Prompt,
+    SimpleMessage,
 };
 use crate::custom_err::apperror::AppError;
 use crate::db_init::initializer_sq::get_db_pool;
@@ -12,10 +15,12 @@ use parking_lot::Mutex as ParkingLock;
 use rig::AgentBuilder;
 use rig_core::providers::openai::OpenAIConfig;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sqlx::SqlitePool;
 use std::error::Error;
 use tauri::State;
 use time::OffsetDateTime;
+use tokio::io::join;
 
 pub fn list_providers() -> Result<Vec<String>, AppError> {
     let providers: Vec<String> = API_KEYS.keys().cloned().collect();
@@ -72,24 +77,42 @@ pub async fn list_model_by_provider(provider: &str) -> Result<Vec<String>, AppEr
 //     Ok(agent_to_return)
 // }
 
+fn save_msg_in_state(msg: String, con_id: &str, role: &str, all_message: &State<'_, ChatState>) {
+    let mut current_msgs = all_message.history.lock();
+    current_msgs
+        .entry(con_id.to_string())
+        .or_insert_with(Vec::new)
+        .push(SimpleMessage {
+            role: role.to_string(),
+            content: msg.to_string(),
+        });
+}
+
 pub async fn chat_with_agent_competition(
     all_message: State<'_, ChatState>,
     chat_payload: ChatRequestDto,
 ) -> Result<BackMessage, AppError> {
+    info!("chat_payload {:?}", chat_payload);
+    let len = {
+        all_message
+            .history
+            .lock()
+            .get(&*chat_payload.conversion_id)
+            .map_or(0, |v| v.len())
+    };
     {
-        let mut current_msgs = all_message.history.lock();
-        current_msgs
-            .entry(chat_payload.conversion_id.clone())
-            .or_insert_with(Vec::new)
-            .push(SimpleMessage {
-                role: "user".to_string(),
-                content: chat_payload.sys_prompt.clone(),
-            });
+        save_msg_in_state(
+            chat_payload.user_message.clone(),
+            &*chat_payload.conversion_id,
+            "user",
+            &all_message,
+        )
     }
+
     let tmp = chat_payload.clone();
     info!("chat_with_agent_comp, arg {:?} ", tmp);
 
-    let former_msg_id = save_single_chat_message(
+    let _former_msg_id = save_single_chat_message(
         &*chat_payload.user_message,
         &*chat_payload.conversion_id,
         "user",
@@ -105,6 +128,15 @@ pub async fn chat_with_agent_competition(
         )));
     }
     info!("chat_with_agent_comp arg {:?}", tmp);
+    let all_msg = {
+        let mut lock = all_message.history.lock();
+        json!(lock
+            .get(&chat_payload.conversion_id)
+            .cloned()
+            .unwrap_or_default())
+        .to_string()
+    };
+
     let config = cfg.clone().unwrap();
     let key = config.api_key.clone();
     let base = config.base_url.clone();
@@ -113,12 +145,57 @@ pub async fn chat_with_agent_competition(
 
     let prompt = chat_payload.sys_prompt.clone();
 
+    let conv = if len == 0 {
+        let agent = AgentBuilder::new(model.clone())
+            .preamble("你是一个非常善于总结概括的语言大师,将收到的这句话尽量总结概括到8个字")
+            .build();
+        let answer = agent
+            .prompt(chat_payload.user_message.clone())
+            .await
+            .map_err(|e| AppError::ThirdPartyAiError(format!("prompt err{}", e)))?;
+        let pool = get_db_pool();
+        let con = ConversationDBFull::insert_and_return(
+            pool,
+            &*chat_payload.conversion_id,
+            &*answer.output(),
+        )
+        .await?;
+        Some(ConversationResp {
+            id: con.id,
+            conversation_id: con.conversation_id,
+            name: con.name,
+            created_at: con.created_at,
+        })
+    } else {
+        None
+    };
+
     let agent = AgentBuilder::new(model).preamble(&*prompt).build();
 
     let answer = agent
-        .prompt(&chat_payload.user_message)
+        .prompt(all_msg)
         .await
         .map_err(|e| AppError::ThirdPartyAiError(format!("prompt err{}", e)))?;
+
+    {
+        let mut current_msgs = all_message.history.lock();
+        current_msgs
+            .entry(chat_payload.conversion_id.clone())
+            .or_insert_with(Vec::new)
+            .push(SimpleMessage {
+                role: "assistant".to_string(),
+                content: answer.output().clone(),
+            });
+    }
+
+    {
+        save_msg_in_state(
+            answer.output().clone(),
+            &*chat_payload.conversion_id,
+            "assistant",
+            &all_message,
+        )
+    }
 
     let former_msg = save_single_chat_message(
         &*answer.output(),
@@ -127,11 +204,15 @@ pub async fn chat_with_agent_competition(
         chat_payload.sys_prompt_id,
     )
     .await?;
-    Ok(BackMessage {
+
+    let res = BackMessage {
         msg: answer.output(),
         id: former_msg.id,
         role: "assistant".to_string(),
-    })
+        conversation: conv,
+    };
+    info!("back message {:?}", res);
+    Ok(res)
 }
 
 pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
@@ -173,7 +254,58 @@ pub async fn get_all_prompt_from_db() -> Result<Vec<Prompt>, AppError> {
     Ok(res)
 }
 
+pub async fn list_all_conversions() -> Result<Vec<ConversationResp>, AppError> {
+    let pool = get_db_pool();
+    let res = ConversationDBFull::get_all_active(pool).await?;
 
+    Ok(res
+        .iter()
+        .map(|item| ConversationResp {
+            id: item.id,
+            conversation_id: item.conversation_id.clone(),
+            name: item.name.clone(),
+            created_at: item.created_at,
+        })
+        .collect())
+}
+
+pub async fn delete_selected_conversions(list: Vec<i64>) -> Result<u64, AppError> {
+    let pool = get_db_pool();
+    Ok(ConversationDBFull::soft_delete_by_lists(pool, list).await?)
+}
+
+pub async fn get_all_msgs(
+    con_id: &str,
+    all_message: State<'_, ChatState>,
+) -> Result<Vec<BackMessage>, AppError> {
+    let pool = get_db_pool();
+    let con = ConversationDBFull::get_by_conversation_id(pool, con_id).await?;
+    if con.is_none() {
+        return Ok(Vec::new());
+    }
+
+    let msgs = get_messages_by_conversation_id(con_id, pool).await?;
+    let simples = msgs
+        .iter()
+        .map(|msg| SimpleMessage {
+            role: msg.role.clone(),
+            content: msg.message.clone(),
+        })
+        .collect::<Vec<SimpleMessage>>();
+    {
+        let mut history = all_message.history.lock();
+        let _ = history.insert(con_id.to_string(), simples);
+    }
+    Ok(msgs
+        .iter()
+        .map(|item| BackMessage {
+            msg: item.message.clone(),
+            id: item.id,
+            role: item.role.clone(),
+            conversation: None,
+        })
+        .collect())
+}
 
 #[cfg(test)]
 mod tests {

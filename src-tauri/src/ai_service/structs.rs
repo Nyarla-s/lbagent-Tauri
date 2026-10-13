@@ -4,6 +4,7 @@ use sqlx::FromRow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use time::OffsetDateTime;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct BuiltInApiInfo {
     api_name: String,
@@ -127,6 +128,7 @@ pub struct BackMessage {
     pub(crate) msg: String,
     pub(crate) id: i64,
     pub(crate) role: String,
+    pub(crate) conversation: Option<ConversationResp>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -172,14 +174,15 @@ pub struct ConversationDBFull {
     pub deleted_at: Option<OffsetDateTime>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct ConversationStateDBIn {
+    pub name: String,
     pub conversation_id: String,
-    pub isolated: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationResp {
     pub id: i64,

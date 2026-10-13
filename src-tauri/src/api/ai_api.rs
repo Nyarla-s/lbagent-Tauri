@@ -1,8 +1,10 @@
 use crate::ai_service::methods::{
-    add_prompt, chat_with_agent_competition, get_all_prompt_from_db, list_model_by_provider,
-    list_providers,
+    add_prompt, chat_with_agent_competition, delete_selected_conversions, get_all_msgs,
+    get_all_prompt_from_db, list_all_conversions, list_model_by_provider, list_providers,
 };
-use crate::ai_service::structs::{BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt};
+use crate::ai_service::structs::{
+    BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt,
+};
 use crate::custom_err::apperror::ErrorResponse;
 
 use tauri::State;
@@ -41,7 +43,24 @@ pub async fn get_all_prompts() -> Result<Vec<Prompt>, ErrorResponse> {
     get_all_prompt_from_db().await.map_err(ErrorResponse::from)
 }
 
-// #[tauri::command]
-// pub async fn get_all_conversions() -> Result<Vec<ConversationResp>, ErrorResponse> {
-//
-// }
+#[tauri::command]
+pub async fn get_all_conversions() -> Result<Vec<ConversationResp>, ErrorResponse> {
+    list_all_conversions().await.map_err(ErrorResponse::from)
+}
+
+#[tauri::command]
+pub async fn delete_conversions(list: Vec<i64>) -> Result<u64, ErrorResponse> {
+    delete_selected_conversions(list)
+        .await
+        .map_err(ErrorResponse::from)
+}
+
+#[tauri::command]
+pub async fn get_all_msg_same_con(
+    id: String,
+    all_message: State<'_, ChatState>,
+) -> Result<Vec<BackMessage>, ErrorResponse> {
+    get_all_msgs(&*id, all_message)
+        .await
+        .map_err(ErrorResponse::from)
+}

@@ -1,12 +1,9 @@
-use crate::ai_service::ai_repo::{
-    save_chat_message,
-};
-use crate::ai_service::structs::{ChatMessageDbIn, ChatMessageDbOut, ConversationDBFull, ConversationResp, Prompt, PromptDBOut};
+use crate::ai_service::ai_repo::save_chat_message;
+use crate::ai_service::structs::{ChatMessageDbIn, ChatMessageDbOut};
 use crate::custom_err::apperror::AppError;
 use crate::db_init::initializer_sq::get_db_pool;
 
 use time::OffsetDateTime;
-
 
 pub async fn save_single_chat_message(
     msg: &str,
@@ -37,11 +34,3 @@ pub async fn save_single_chat_message(
     tx_a.commit().await?;
     Ok(res)
 }
-
-// pub async fn list_all_conversions() -> Result<Vec<ConversationResp>, AppError> {
-//     let pool = get_db_pool();
-//     let res:i32 = ConversationDBFull::get_all_active(pool)?;
-//
-//     Ok()
-//
-// }
