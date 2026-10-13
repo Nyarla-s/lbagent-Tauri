@@ -49,7 +49,7 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
       if (hasUserMessage) {
         // 创建新对话项
         const newConversation: ConversationResp = {
-          id: Date.now(), // 使用临时 ID，后端会生成真实 ID
+          id: null, // 初始为 null，后端返回后才有值
           conversationId: conversationId,
           name: '新对话',
           createdAt: new Date().toISOString(),
@@ -82,7 +82,9 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
     // 如果后端返回了 conversation 信息，更新当前会话的 id 和 name
     if (backMessage?.conversation) {
       const { id, name, conversationId } = backMessage.conversation;
-      updateConversationByConversationId(conversationId, id, name);
+      if (id !== null) {
+        updateConversationByConversationId(conversationId, id, name);
+      }
     }
   };
 

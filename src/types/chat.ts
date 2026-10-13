@@ -53,7 +53,7 @@ export interface ErrorResponse {
 
 /** 会话响应结构（对应 Rust 端的 ConversationResp，使用 camelCase） */
 export interface ConversationResp {
-  id: number;
+  id: number | null;
   conversationId: string;
   name: string;
   createdAt: string;

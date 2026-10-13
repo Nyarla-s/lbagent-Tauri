@@ -94,7 +94,7 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
               // 创建新对话
               const conversationId = `conv-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
               const newConversation = {
-                id: Date.now(),
+                id: null,
                 conversationId,
                 name: '新对话',
                 createdAt: new Date().toISOString(),
@@ -113,14 +113,14 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
             <div className="space-y-1">
               {conversations.map((conv) => (
                 <div
-                  key={conv.id}
+                  key={conv.conversationId}
                   className={`flex items-center justify-between px-3 py-2 text-sm rounded cursor-pointer transition-colors ${
-                    selectedConversationId === conv.id
+                    selectedConversationId === conv.conversationId
                       ? 'bg-accent text-accent-foreground'
                       : 'text-foreground hover:bg-accent/50'
                   }`}
                   onClick={() => {
-                    selectConversation(conv.id);
+                    selectConversation(conv.conversationId);
                     chat.loadMessages(conv.conversationId);
                     switchConversation(conv.conversationId);
                   }}
@@ -132,7 +132,7 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
                     className="h-6 w-6 p-0 ml-2 flex-shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={(e) => {
                       e.stopPropagation();
-                      deleteConversation(conv.id);
+                      deleteConversation(conv.conversationId);
                     }}
                     title="删除会话"
                   >
