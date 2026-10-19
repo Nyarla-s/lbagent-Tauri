@@ -211,7 +211,8 @@ CREATE TABLE IF NOT EXISTS prompts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     summary TEXT NOT NULL,
-    content TEXT NOT NULL
+    content TEXT NOT NULL,
+    deleted_at TEXT
 );
 
 "#;

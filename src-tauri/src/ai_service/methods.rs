@@ -253,6 +253,7 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
             &*prompt_pay_load.name,
             &*prompt_pay_load.summary,
             &*prompt_pay_load.content,
+            None,
         )
         .await?;
         Ok(res.id)
@@ -265,6 +266,24 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
         )
         .await?;
         Ok(res)
+    }
+}
+
+pub async fn delete_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
+    let pool = get_db_pool();
+    if let Some(id_up) = prompt_pay_load.id {
+        let res = update_prompt_by_id(
+            pool,
+            id_up,
+            &*prompt_pay_load.name,
+            &*prompt_pay_load.summary,
+            &*prompt_pay_load.content,
+            Some(OffsetDateTime::now_utc()),
+        )
+        .await?;
+        Ok(res.id)
+    } else {
+        Ok(0)
     }
 }
 

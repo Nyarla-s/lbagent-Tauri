@@ -1,8 +1,4 @@
-use crate::ai_service::methods::{
-    add_prompt, cancel_request, chat_with_agent_competition, delete_selected_conversions,
-    get_all_msgs, get_all_prompt_from_db, list_all_conversions, list_model_by_provider,
-    list_providers,
-};
+use crate::ai_service::methods::{add_prompt, cancel_request, chat_with_agent_competition, delete_prompt, delete_selected_conversions, get_all_msgs, get_all_prompt_from_db, list_all_conversions, list_model_by_provider, list_providers};
 use crate::ai_service::structs::{
     BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt,
 };
@@ -35,6 +31,13 @@ pub async fn chat_with_agent_comp(
 #[tauri::command]
 pub async fn add_or_update_a_prompt(prompt_payload: Prompt) -> Result<i64, ErrorResponse> {
     add_prompt(&prompt_payload)
+        .await
+        .map_err(ErrorResponse::from)
+}
+
+#[tauri::command]
+pub async fn delete_a_prompt(prompt_payload: Prompt) -> Result<i64, ErrorResponse> {
+    delete_prompt(&prompt_payload)
         .await
         .map_err(ErrorResponse::from)
 }
