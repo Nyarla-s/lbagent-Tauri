@@ -74,13 +74,14 @@ pub async fn update_prompt_by_id(
     // 使用 RETURNING 语法，在更新的同时直接返回更新后的行，避免了一次额外的 SELECT 查询
     let updated_prompt = sqlx::query_as::<_, PromptDBOut>(
         "UPDATE prompts
-         SET name = ?, summary = ?, content = ?
+         SET name = ?, summary = ?, content = ?, deleted_at = ?
          WHERE id = ?
          RETURNING id, name, summary, content",
     )
     .bind(name)
     .bind(summary)
     .bind(content)
+    .bind(deleted_at)
     .bind(id)
     .fetch_one(pool)
     .await?;

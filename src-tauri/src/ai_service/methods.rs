@@ -270,6 +270,7 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
 }
 
 pub async fn delete_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
+    info!("delete_prompt {:?}", prompt_pay_load);
     let pool = get_db_pool();
     if let Some(id_up) = prompt_pay_load.id {
         let res = update_prompt_by_id(
