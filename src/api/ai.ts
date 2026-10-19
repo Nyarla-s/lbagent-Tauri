@@ -155,3 +155,16 @@ export async function getAllMessagesByConversationId(conversationId: string): Pr
     throw errorResponse;
   }
 }
+
+/**
+ * 取消当前聊天请求
+ * 对应 Rust 端的 cancel_current_chat command
+ */
+export async function cancelCurrentChat(conId: string): Promise<string> {
+  try {
+    return await invoke<string>('cancel_current_chat', { conId });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}

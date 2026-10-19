@@ -8,6 +8,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useAIConfig } from '@/hooks/useAIConfig';
 import { useConversation } from '@/hooks/useConversation';
 import { useChat } from '@/hooks/useChat';
+import { cancelCurrentChat } from '@/api/ai';
 import type { ConversationResp } from '@/types/chat';
 
 interface ChatPanelProps {
@@ -24,6 +25,9 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
   
   // 跟踪是否已添加当前对话到列表
   const [hasAddedToList, setHasAddedToList] = useState(false);
+
+  // 模式选择：对话 / 工具调用（二选一）
+  const [mode, setMode] = useState<'chat' | 'tool'>('chat');
   
   // 自动滚动相关
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -88,6 +92,20 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
     }
   };
 
+  // 取消当前聊天
+  const handleCancel = async () => {
+    if (!selectedConversationId) {
+      console.warn('没有选中的会话，无法取消');
+      return;
+    }
+    try {
+      const result = await cancelCurrentChat(selectedConversationId);
+      console.log('取消成功:', result);
+    } catch (err) {
+      console.error('取消失败:', err);
+    }
+  };
+
   return (
     <div className={`flex-1 flex flex-col bg-card rounded-lg border border-border overflow-hidden transition-shadow ${
       themeMode === 'light' ? 'shadow-lg' : ''
@@ -132,6 +150,36 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
           autoSize={{ minRows: 2, maxRows: 4 }}
           disabled={loading}
         />
+        
+        {/* 操作按钮行 */}
+        <div className="flex gap-2 mt-3">
+          <button
+            onClick={() => setMode('chat')}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+              mode === 'chat'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
+            }`}
+          >
+            对话
+          </button>
+          <button
+            onClick={() => setMode('tool')}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+              mode === 'tool'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
+            }`}
+          >
+            工具调用
+          </button>
+          <button
+            onClick={handleCancel}
+            className="px-3 py-1 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 transition-colors text-xs font-medium"
+          >
+            取消
+          </button>
+        </div>
       </div>
     </div>
   );
