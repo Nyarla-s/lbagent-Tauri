@@ -275,6 +275,8 @@ impl ConversationDBFull {
             r#"
             INSERT INTO conversation (conversation_id, name, created_at)
             VALUES (?, ?, ?)
+            ON CONFLICT(conversation_id) DO UPDATE SET
+                name = excluded.name
             RETURNING id, conversation_id, name, isolated, created_at, deleted_at
             "#,
         )
