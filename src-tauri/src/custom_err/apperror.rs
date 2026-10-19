@@ -74,6 +74,9 @@ pub enum AppError {
     #[error("券商 SDK 内部异常")]
     BrokerSdkError(String),
 
+    #[error("请求已被用户中断")]
+    RequestCancelled,
+
     // ================= 5. 兜底错误 =================
     #[error("发生未知错误: {0}")]
     Unknown(String),
@@ -141,6 +144,8 @@ impl From<AppError> for ErrorResponse {
             // 脱敏：不暴露本地文件路径和系统底层 IO 错误
             AppError::IoError(_) => (5001, "本地文件系统读写异常".to_string()),
             AppError::Unknown(_) => (5000, err.to_string()),
+
+            AppError::RequestCancelled => (6001, err.to_string()),
         };
 
         // 【重要】在后端打印真实的错误日志（使用 ?err 触发 Debug 格式，保留所有底层细节）

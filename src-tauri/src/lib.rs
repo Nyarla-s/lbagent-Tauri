@@ -13,10 +13,7 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 use crate::ai_service::structs::ChatState;
-use crate::api::ai_api::{
-    add_or_update_a_prompt, chat_with_agent_comp, delete_conversions, get_all_conversions,
-    get_all_msg_same_con, get_all_prompts, list_ai_providers, list_llm_by_provider,
-};
+use crate::api::ai_api::{add_or_update_a_prompt, cancel_current_chat, chat_with_agent_comp, delete_conversions, get_all_conversions, get_all_msg_same_con, get_all_prompts, list_ai_providers, list_llm_by_provider};
 use api::lb_api::{lb_auth, market_tem, set_market};
 
 mod ai_service;
@@ -40,6 +37,7 @@ pub fn run() {
                 .try_init();
             // 2. 注入到 Tauri 状态管理器
             app.manage(ChatState {
+                cancel_token: ParkingLock::new(HashMap::new()),
                 history: ParkingLock::new(HashMap::new()),
             });
 
@@ -61,7 +59,8 @@ pub fn run() {
             get_all_prompts,
             get_all_conversions,
             delete_conversions,
-            get_all_msg_same_con
+            get_all_msg_same_con,
+            cancel_current_chat
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

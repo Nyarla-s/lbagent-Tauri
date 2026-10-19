@@ -2,7 +2,7 @@ use parking_lot::Mutex as ParkingLock;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 use time::OffsetDateTime;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -159,6 +159,7 @@ pub struct SimpleMessage {
 }
 
 pub struct ChatState {
+    pub cancel_token: ParkingLock<HashMap<String, CancellationToken>>,
     pub history: ParkingLock<HashMap<String, Vec<SimpleMessage>>>,
 }
 

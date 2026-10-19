@@ -21,6 +21,8 @@ use std::error::Error;
 use tauri::State;
 use time::OffsetDateTime;
 use tokio::io::join;
+use tokio::select;
+use tokio_util::sync::CancellationToken;
 
 pub fn list_providers() -> Result<Vec<String>, AppError> {
     let providers: Vec<String> = API_KEYS.keys().cloned().collect();
@@ -88,12 +90,30 @@ fn save_msg_in_state(msg: String, con_id: &str, role: &str, all_message: &State<
         });
 }
 
+pub async fn cancel_request(
+    con_id: &str,
+    chat_state: State<'_, ChatState>,
+) -> Result<String, AppError> {
+    let token = chat_state.cancel_token.lock().remove(con_id);
+    if let Some(token) = token {
+        token.cancel();
+        Ok("canceled".to_string())
+    } else {
+        Ok("chat completed, not canceled".to_string())
+    }
+}
+
 pub async fn chat_with_agent_competition(
     all_message: State<'_, ChatState>,
     chat_payload: ChatRequestDto,
 ) -> Result<BackMessage, AppError> {
     info!("chat_payload {:?}", chat_payload);
 
+    let cancel_token = CancellationToken::new();
+    {
+        let mut cancel_token_map = all_message.cancel_token.lock();
+        cancel_token_map.insert(chat_payload.conversion_id.clone(), cancel_token.clone());
+    }
     {
         save_msg_in_state(
             chat_payload.user_message.clone(),
@@ -170,10 +190,21 @@ pub async fn chat_with_agent_competition(
 
     let agent = AgentBuilder::new(model).preamble(&*prompt).build();
 
-    let answer = agent
-        .prompt(all_msg)
-        .await
-        .map_err(|e| AppError::ThirdPartyAiError(format!("prompt err{}", e)))?;
+    let result = tokio::select! {
+        res = agent.prompt(all_msg) => {
+            res.map_err(|e| AppError::ThirdPartyAiError(format!("prompt err: {}", e)))
+        }
+        _ = cancel_token.cancelled() => {
+            Err(AppError::RequestCancelled)
+        }
+    };
+
+    all_message
+        .cancel_token
+        .lock()
+        .remove(&chat_payload.conversion_id);
+
+    let answer = result?;
 
     {
         let mut current_msgs = all_message.history.lock();

@@ -1,6 +1,7 @@
 use crate::ai_service::methods::{
-    add_prompt, chat_with_agent_competition, delete_selected_conversions, get_all_msgs,
-    get_all_prompt_from_db, list_all_conversions, list_model_by_provider, list_providers,
+    add_prompt, cancel_request, chat_with_agent_competition, delete_selected_conversions,
+    get_all_msgs, get_all_prompt_from_db, list_all_conversions, list_model_by_provider,
+    list_providers,
 };
 use crate::ai_service::structs::{
     BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt,
@@ -61,6 +62,16 @@ pub async fn get_all_msg_same_con(
     all_message: State<'_, ChatState>,
 ) -> Result<Vec<BackMessage>, ErrorResponse> {
     get_all_msgs(&*id, all_message)
+        .await
+        .map_err(ErrorResponse::from)
+}
+
+#[tauri::command]
+pub async fn cancel_current_chat(
+    con_id: String,
+    all_message: State<'_, ChatState>,
+) -> Result<String, ErrorResponse> {
+    cancel_request(&*con_id, all_message)
         .await
         .map_err(ErrorResponse::from)
 }
