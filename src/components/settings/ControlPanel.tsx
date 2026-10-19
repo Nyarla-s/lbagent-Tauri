@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useAIConfig } from '@/hooks/useAIConfig';
 import { useConversation } from '@/hooks/useConversation';
 import { useChat } from '@/hooks/useChat';
+import { deletePrompt } from '@/api/ai';
 import { Sun, Moon, RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react';
 import { PromptDialog } from './PromptDialog';
 
@@ -63,6 +64,24 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
     if (selectedPrompt) {
       setEditingPrompt(selectedPrompt);
       setPromptDialogOpen(true);
+    }
+  };
+
+  const handleDeletePrompt = async () => {
+    if (!selectedPrompt) {
+      console.warn('没有选中的提示词，无法删除');
+      return;
+    }
+    
+    try {
+      await deletePrompt(selectedPrompt);
+      console.log('删除成功');
+      // 刷新 prompt 列表，refreshPrompts 会自动处理：
+      // 1. 获取新的 prompt 列表
+      // 2. 如果当前选中的 prompt 不在新列表中，自动切换到第一个
+      await refreshPrompts();
+    } catch (err) {
+      console.error('删除失败:', err);
     }
   };
 
@@ -213,6 +232,16 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium text-foreground">系统提示词</label>
                   <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={handleDeletePrompt}
+                      disabled={!selectedPrompt}
+                      title="删除提示词"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"

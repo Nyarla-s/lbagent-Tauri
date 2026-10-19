@@ -168,3 +168,16 @@ export async function cancelCurrentChat(conId: string): Promise<string> {
     throw errorResponse;
   }
 }
+
+/**
+ * 删除 Prompt
+ * 对应 Rust 端的 delete_a_prompt command
+ */
+export async function deletePrompt(promptPayload: Prompt): Promise<number> {
+  try {
+    return await invoke<number>('delete_a_prompt', { promptPayload });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}
