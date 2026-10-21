@@ -3,7 +3,7 @@
  * 封装所有与 Rust 后端的 AI 相关 invoke 调用
  */
 import { invoke } from '@tauri-apps/api/core';
-import type { ChatMessage, BackMessage, Prompt, ConversationResp } from '@/types/chat';
+import type { ChatMessage, BackMessage, Prompt, ConversationResp, LLMConfigIn } from '@/types/chat';
 import { handleInvokeError } from '@/lib/utils';
 
 /**
@@ -176,6 +176,31 @@ export async function cancelCurrentChat(conId: string): Promise<string> {
 export async function deletePrompt(promptPayload: Prompt): Promise<number> {
   try {
     return await invoke<number>('delete_a_prompt', { promptPayload });
+  } catch (err) {
+    const errorResponse = handleInvokeError(err);
+    throw errorResponse;
+  }
+}
+
+/**
+ * 新增或更新 LLM 提供商配置
+ * 对应 Rust 端的 add_update_llm_provider command
+ */
+export async function addUpdateLLMProvider(config: LLMConfigIn): Promise<string> {
+  try {
+    return await invoke<string>('add_update_llm_provider', {
+      conId: {
+        api_key: config.apiKey,
+        base_url: config.baseUrl,
+        provider_name: config.providerName,
+        openai_like: config.openaiLike,
+        models_list_fetch_url: config.modelsListFetchUrl,
+        completions_url: config.completionsUrl,
+        responses_url: config.responsesUrl,
+        default_thinkable: config.defaultThinkable,
+        use_as_default: config.useAsDefault,
+      }
+    });
   } catch (err) {
     const errorResponse = handleInvokeError(err);
     throw errorResponse;

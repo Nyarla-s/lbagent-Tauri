@@ -15,6 +15,7 @@ import { useChat } from '@/hooks/useChat';
 import { deletePrompt } from '@/api/ai';
 import { Sun, Moon, RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react';
 import { PromptDialog } from './PromptDialog';
+import { ProviderDialog } from './ProviderDialog';
 
 interface ControlPanelProps {
   aiConfig: ReturnType<typeof useAIConfig>;
@@ -40,6 +41,7 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
     changePrompt,
     refreshModels,
     refreshPrompts,
+    refreshProviders,
     switchConversation,
   } = aiConfig;
 
@@ -54,6 +56,8 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
   // 弹窗状态
   const [promptDialogOpen, setPromptDialogOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<import('@/types/chat').Prompt | null>(null);
+  const [providerDialogOpen, setProviderDialogOpen] = useState(false);
+  const [editingProvider, setEditingProvider] = useState<{ provider: string; apiKey: string; baseUrl: string } | null>(null);
 
   const handleAddPrompt = () => {
     setEditingPrompt(null);
@@ -64,6 +68,24 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
     if (selectedPrompt) {
       setEditingPrompt(selectedPrompt);
       setPromptDialogOpen(true);
+    }
+  };
+
+  const handleAddProvider = () => {
+    setEditingProvider(null);
+    setProviderDialogOpen(true);
+  };
+
+  const handleEditProvider = () => {
+    if (selectedProvider) {
+      // TODO: 从后端获取 provider 的详细信息（apiKey, baseUrl）
+      // 目前使用模拟数据
+      setEditingProvider({
+        provider: selectedProvider,
+        apiKey: '',
+        baseUrl: '',
+      });
+      setProviderDialogOpen(true);
     }
   };
 
@@ -182,7 +204,30 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
           <CardContent className="flex flex-col gap-4">
               {/* AI 提供商选择器 */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">AI 提供商</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground">AI 提供商</label>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={handleAddProvider}
+                      title="新增提供商"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={handleEditProvider}
+                      disabled={!selectedProvider}
+                      title="修改提供商"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
                 <Select
                   value={selectedProvider}
                   onValueChange={changeProvider}
@@ -340,6 +385,14 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
         onOpenChange={setPromptDialogOpen}
         initialPrompt={editingPrompt}
         onSaveSuccess={refreshPrompts}
+      />
+
+      {/* Provider 编辑弹窗 */}
+      <ProviderDialog
+        open={providerDialogOpen}
+        onOpenChange={setProviderDialogOpen}
+        initialProvider={editingProvider}
+        onSaveSuccess={refreshProviders}
       />
     </div>
   );

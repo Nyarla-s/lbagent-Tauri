@@ -58,3 +58,16 @@ export interface ConversationResp {
   name: string;
   createdAt: string;
 }
+
+/** LLM 提供商配置（对应 Rust 端的 LLMConfigIn） */
+export interface LLMConfigIn {
+  apiKey: string;
+  baseUrl: string;
+  providerName: string;
+  openaiLike?: boolean;
+  modelsListFetchUrl?: string;
+  completionsUrl?: string;
+  responsesUrl?: string;
+  defaultThinkable?: boolean;
+  useAsDefault?: boolean;
+}

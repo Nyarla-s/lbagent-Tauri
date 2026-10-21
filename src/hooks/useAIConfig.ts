@@ -261,6 +261,29 @@ export function useAIConfig() {
     }
   }, [selectedPrompt]);
 
+  // 刷新 providers 列表（强制重新请求）
+  const refreshProviders = useCallback(async () => {
+    setLoadingProviders(true);
+    try {
+      const list = await listAiProviders();
+      setProviders(list);
+      // 如果当前选中的 provider 不在新列表中，重置为第一个
+      if (list.length > 0) {
+        if (!list.includes(selectedProvider)) {
+          setSelectedProvider(list[0]);
+        }
+      } else {
+        setSelectedProvider('');
+      }
+    } catch (err) {
+      console.error('刷新 Provider 列表失败:', err);
+      setProviders([]);
+      setSelectedProvider('');
+    } finally {
+      setLoadingProviders(false);
+    }
+  }, [selectedProvider]);
+
   // 返回当前配置（用于传给 chat）
   const currentConfig: AIConfig = {
     provider: selectedProvider,
@@ -289,6 +312,7 @@ export function useAIConfig() {
     changePrompt,
     refreshModels,
     refreshPrompts,
+    refreshProviders,
     switchConversation,
     saveConfigForConversation,
   };
