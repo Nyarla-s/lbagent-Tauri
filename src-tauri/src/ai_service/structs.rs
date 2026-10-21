@@ -44,6 +44,27 @@ pub struct LLMConfig {
     pub use_as_default: bool,
 }
 
+
+
+#[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+pub struct LLMConfigIn {
+    pub api_key: String,
+    pub base_url: String,
+    pub provider_name: String,
+
+    pub openai_like: bool,
+
+    pub models_list_fetch_url: Option<String>,
+
+    pub completions_url: Option<String>,
+
+    pub responses_url: Option<String>,
+
+    pub default_thinkable: Option<bool>,
+
+    pub use_as_default: Option<bool>,
+}
+
 fn default_thinkable_set() -> bool {
     false
 }

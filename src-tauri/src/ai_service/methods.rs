@@ -1,31 +1,31 @@
-use crate::ai_service::initializer::{get_models_or_empty, initialize_llm_cfg, API_KEYS};
+use crate::ai_service::initializer::{
+    get_models_or_empty, initialize_llm_cfg, API_KEYS, MODEL_LISTS,
+};
+use std::fs;
 
 use crate::ai_service::ai_db_service::save_single_chat_message;
 use crate::ai_service::ai_repo::{
     get_all_prompts, get_messages_by_conversation_id, insert_prompt, update_prompt_by_id,
 };
 use crate::ai_service::structs::{
-    BackMessage, ChatRequestDto, ChatState, ConversationDBFull, ConversationResp, Prompt,
-    SimpleMessage,
+    BackMessage, ChatRequestDto, ChatState, ConversationDBFull, ConversationResp, LLMConfigIn,
+    Prompt, SimpleMessage,
 };
 use crate::custom_err::apperror::AppError;
 use crate::db_init::initializer_sq::get_db_pool;
 use log::info;
-use parking_lot::Mutex as ParkingLock;
+use parking_lot::RwLock;
 use rig::AgentBuilder;
 use rig_core::providers::openai::OpenAIConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::SqlitePool;
-use std::error::Error;
 use tauri::State;
 use time::OffsetDateTime;
-use tokio::io::join;
-use tokio::select;
 use tokio_util::sync::CancellationToken;
+use toml_edit::{DocumentMut, Item, Table, Value};
 
 pub fn list_providers() -> Result<Vec<String>, AppError> {
-    let providers: Vec<String> = API_KEYS.keys().cloned().collect();
+    let providers: Vec<String> = API_KEYS.read().keys().cloned().collect();
     if providers.len() == 0 {
         return Err(AppError::ValidationError(
             "no providers found, check keys.toml".to_string(),
@@ -134,7 +134,7 @@ pub async fn chat_with_agent_competition(
     )
     .await?;
     let provider = chat_payload.provider.clone();
-    let cfg = API_KEYS.get(&provider);
+    let cfg = API_KEYS.read().get(&provider).cloned();
     if cfg.is_none() {
         return Err(AppError::ValidationError(format!(
             "not configured provider {}",
@@ -354,6 +354,93 @@ pub async fn get_all_msgs(
             conversation: None,
         })
         .collect())
+}
+
+pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError> {
+    let api_key_parent = dirs_next::home_dir()
+        .expect("读取配置失败")
+        .join(".lb_agent")
+        .join("llm_key");
+    let content = fs::read_to_string(api_key_parent.clone()).unwrap_or_default();
+    let mut doc = content
+        .parse::<DocumentMut>()
+        .map_err(|e| AppError::ParseError(format!("load toml cfg failed {}", e)))?;
+
+    if let Some(cfgs_array) = doc
+        .get_mut("cfgs")
+        .and_then(|item| item.as_array_of_tables_mut())
+    {
+        let mut need_add = false;
+        for table in cfgs_array.iter_mut() {
+            let p_name = cfg.provider_name.trim().to_lowercase();
+            let contained = table
+                .get(&*p_name)
+                .and_then(|v| v.as_str())
+                .map(|s| s == p_name)
+                .unwrap_or(false);
+
+            if contained {
+                set_value_preserve_decor(table, "api_key", Value::from(cfg.api_key.clone().trim()));
+                set_value_preserve_decor(
+                    table,
+                    "base_url",
+                    Value::from(cfg.base_url.clone().trim()),
+                );
+            };
+            need_add = !contained;
+        }
+
+        if need_add {
+            let mut new_table = Table::new();
+            new_table["api_key"] = Item::Value(Value::from(cfg.api_key.clone()));
+            new_table["base_url"] = Item::Value(Value::from(cfg.base_url.clone()));
+            new_table["provider_name"] = Item::Value(Value::from(cfg.provider_name.clone()));
+
+            cfgs_array.push(new_table);
+        }
+    }
+    fs::write(api_key_parent, doc.to_string())?;
+    let _ = reload_all_config().await?;
+    Ok("success".to_string())
+}
+
+/// 写入值时，如果 key 已存在，保留其原有的注释(decor)和前缀空白
+fn set_value_preserve_decor(table: &mut Table, key: &str, new_value: Value) {
+    if let Some(existing) = table.get_mut(key) {
+        // key 已存在：保留原有 decor（注释、前缀空白等）
+        if let Some(val) = existing.as_value_mut() {
+            let decor = val.decor().clone();
+            *val = new_value;
+            *val.decor_mut() = decor;
+        } else {
+            // 如果原来不是 value（不太可能），直接覆盖
+            table[key] = Item::Value(new_value);
+        }
+    } else {
+        // key 不存在：直接插入
+        table[key] = Item::Value(new_value);
+    }
+}
+
+pub async fn reload_all_config() -> Result<(), AppError> {
+    let new_keys = crate::ai_service::initializer::load_api_key_from_env()?;
+    {
+        let mut guard = API_KEYS.write();
+        *guard = new_keys;
+    }
+
+    let new_models = crate::ai_service::initializer::fetch_models().await?;
+
+    if let Some(models_lock) = MODEL_LISTS.get() {
+        let mut guard = models_lock.write();
+        *guard = new_models;
+    } else {
+        let _ = MODEL_LISTS
+            .get_or_init(|| async { RwLock::new(new_models) })
+            .await;
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,29 +1,38 @@
-use crate::ai_service::structs::LLMConfig;
+use crate::ai_service::structs::{LLMConfig, LLMConfigIn};
 use crate::custom_err::apperror::AppError;
+use parking_lot::RwLock;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
 use tokio::sync::OnceCell;
+use toml_edit::{DocumentMut, Item, Table, Value};
 
-pub static API_KEYS: LazyLock<HashMap<String, LLMConfig>> =
-    LazyLock::new(|| load_api_key_from_env().expect("Failed to load API keys from env"));
+pub static API_KEYS: LazyLock<RwLock<HashMap<String, LLMConfig>>> = LazyLock::new(|| {
+    RwLock::new(load_api_key_from_env().expect("Failed to load API keys from env"))
+});
 
-pub static MODEL_LISTS: OnceCell<HashMap<String, Vec<String>>> = OnceCell::const_new();
+pub static MODEL_LISTS: OnceCell<RwLock<HashMap<String, Vec<String>>>> = OnceCell::const_new();
 
 pub fn get_models_or_empty(key: &str) -> Vec<String> {
-    MODEL_LISTS
-        .get()
-        .and_then(|map| map.get(key))
-        .cloned()
-        .unwrap_or_default()
+    if let Some(rw_lock) = MODEL_LISTS.get() {
+        let guard = rw_lock.read();
+        guard.get(key).cloned().unwrap_or_default()
+    } else {
+        Vec::new()
+    }
 }
 
-async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
+pub async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
     let mut res = HashMap::new();
 
-    for (_key, cfg) in API_KEYS.iter() {
+    let configs: Vec<LLMConfig> = {
+        let guard = API_KEYS.read(); // 获取读锁
+        guard.values().cloned().collect()
+    };
+
+    for cfg in configs {
         let response = HTTP_CLIENT
             .get(format!("{}{}", &cfg.base_url, &cfg.models_list_fetch_url))
             .header("Accept", "application/json")
@@ -51,11 +60,15 @@ static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 });
 
 pub async fn initialize_llm_cfg() -> Result<bool, AppError> {
-    let _ = API_KEYS.get("key");
+    let _ = API_KEYS.read().get("key");
     MODEL_LISTS
-        .get_or_try_init(fetch_models)
+        .get_or_try_init(|| async {
+            let models = fetch_models().await?;
+            Ok::<_, AppError>(RwLock::new(models))
+        })
         .await
         .map_err(|e| AppError::Unknown(format!("获取模型列表失败 {}", e)))?;
+
     Ok(true)
 }
 
@@ -67,7 +80,7 @@ struct LLMCfgs {
 }
 
 //  返回提供者和对应的配置
-fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>, AppError> {
+pub fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>, AppError> {
     let api_key_parent = dirs_next::home_dir()
         .expect("读取配置失败")
         .join(".lb_agent")
@@ -113,11 +126,11 @@ mod tests {
     #[tokio::test]
     async fn test_init_model_list() {
         let res = initialize_llm_cfg().await.unwrap();
-        for (provider, models) in MODEL_LISTS.get().unwrap().iter() {
+        for (provider, models) in MODEL_LISTS.get().unwrap().read().iter() {
             println!("{} {:#?}", provider, models);
         }
 
-        for (provider, cfg) in API_KEYS.iter() {
+        for (provider, cfg) in API_KEYS.read().iter() {
             println!("{} {:#?}", provider, cfg);
         }
     }

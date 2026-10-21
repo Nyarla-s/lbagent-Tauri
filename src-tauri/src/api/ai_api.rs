@@ -1,6 +1,10 @@
-use crate::ai_service::methods::{add_prompt, cancel_request, chat_with_agent_competition, delete_prompt, delete_selected_conversions, get_all_msgs, get_all_prompt_from_db, list_all_conversions, list_model_by_provider, list_providers};
+use crate::ai_service::methods::{
+    add_or_update_llm_cfg, add_prompt, cancel_request, chat_with_agent_competition, delete_prompt,
+    delete_selected_conversions, get_all_msgs, get_all_prompt_from_db, list_all_conversions,
+    list_model_by_provider, list_providers,
+};
 use crate::ai_service::structs::{
-    BackMessage, ChatRequestDto, ChatState, ConversationResp, Prompt,
+    BackMessage, ChatRequestDto, ChatState, ConversationResp, LLMConfigIn, Prompt,
 };
 use crate::custom_err::apperror::ErrorResponse;
 
@@ -75,6 +79,13 @@ pub async fn cancel_current_chat(
     all_message: State<'_, ChatState>,
 ) -> Result<String, ErrorResponse> {
     cancel_request(&*con_id, all_message)
+        .await
+        .map_err(ErrorResponse::from)
+}
+
+#[tauri::command]
+pub async fn add_update_llm_provider(con_id: LLMConfigIn) -> Result<String, ErrorResponse> {
+    add_or_update_llm_cfg(&con_id)
         .await
         .map_err(ErrorResponse::from)
 }

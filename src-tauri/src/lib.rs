@@ -5,20 +5,16 @@ use crate::db_init::initializer_sq::init_sqlite;
 use std::collections::HashMap;
 use std::error::Error;
 use std::str::FromStr;
-use std::sync::Mutex;
 
+use crate::ai_service::structs::ChatState;
+use crate::api::ai_api::{add_or_update_a_prompt, add_update_llm_provider, cancel_current_chat, chat_with_agent_comp, delete_a_prompt, delete_conversions, get_all_conversions, get_all_msg_same_con, get_all_prompts, list_ai_providers, list_llm_by_provider};
+use api::lb_api::{lb_auth, market_tem, set_market};
 use log::{error, info, LevelFilter};
 use parking_lot::Mutex as ParkingLock;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
-
-use crate::ai_service::structs::ChatState;
-use crate::api::ai_api::{
-    add_or_update_a_prompt, cancel_current_chat, chat_with_agent_comp, delete_conversions,
-    get_all_conversions, get_all_msg_same_con, get_all_prompts, list_ai_providers,
-    list_llm_by_provider,delete_a_prompt
-};
-use api::lb_api::{lb_auth, market_tem, set_market};
+use time::macros::format_description;
+use time::OffsetDateTime;
 
 mod ai_service;
 mod api;
@@ -30,16 +26,12 @@ mod from_lb;
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            // 👇 在这里初始化并注入你的 ChatState 👇
-
-            // 1. 确定初始值 (可以硬编码，也可以在这里查数据库)
-            let initial_id: i64 = 0;
             let result = tauri::async_runtime::block_on(async { init_sqlite().await });
             let _ = env_logger::builder()
                 .format_target(false)
                 .filter_level(LevelFilter::Debug)
                 .try_init();
-            // 2. 注入到 Tauri 状态管理器
+            // 注入到 Tauri 状态管理器
             app.manage(ChatState {
                 cancel_token: ParkingLock::new(HashMap::new()),
                 history: ParkingLock::new(HashMap::new()),
@@ -47,6 +39,8 @@ pub fn run() {
 
             // 如果有其他状态，也在这里一并注入
             // app.manage(OtherState { ... });
+
+            setup_logger().expect("Failed to setup logger");
 
             Ok(())
         })
@@ -65,7 +59,8 @@ pub fn run() {
             get_all_conversions,
             delete_conversions,
             get_all_msg_same_con,
-            cancel_current_chat
+            cancel_current_chat,
+            add_update_llm_provider
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -75,6 +70,31 @@ pub fn run() {
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
+}
+
+
+const LOG_TIME_FORMAT: &[time::format_description::FormatItem<'_>] = format_description!(
+    "[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]"
+);
+
+fn setup_logger() -> Result<(), Box<dyn Error>> {
+    let home = dirs_next::home_dir().unwrap().join(".lb_agent");
+    let log_file = home.join("app.log");
+    fern::Dispatch::new()
+        .format(|out, message, record| {
+            let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
+            out.finish(format_args!(
+                "[{}][{}][{}] {}",
+                now.format(LOG_TIME_FORMAT).unwrap(),
+                record.level(),
+                record.target(),
+                message
+            ))
+        })
+        .level(LevelFilter::Debug)
+        .chain(fern::log_file(log_file)?)     // 输出到指定文件
+        .apply()?;
+    Ok(())
 }
 
 #[cfg(test)]
