@@ -4,6 +4,7 @@ use crate::db_init::initializer_sq::init_sqlite;
 
 use std::collections::HashMap;
 use std::error::Error;
+use std::fs;
 use std::str::FromStr;
 
 use crate::ai_service::structs::ChatState;
@@ -78,7 +79,8 @@ const LOG_TIME_FORMAT: &[time::format_description::FormatItem<'_>] = format_desc
 );
 
 fn setup_logger() -> Result<(), Box<dyn Error>> {
-    let home = dirs_next::home_dir().unwrap().join(".lb_agent");
+    let home = dirs_next::home_dir().unwrap().join(".lb_agent").join("logs");
+    fs::create_dir_all(&home)?;
     let log_file = home.join("app.log");
     fern::Dispatch::new()
         .format(|out, message, record| {
@@ -103,5 +105,12 @@ mod tests {
     #[tokio::test]
     async fn test_auth() {
         let _ = lb_auth().await;
+    }
+
+    #[tokio::test]
+    async fn test_log() {
+        setup_logger().expect("Failed to setup logger");
+        info!("logging setup");
+        info!("logging dddddd");
     }
 }
