@@ -52,7 +52,7 @@ pub struct LLMConfigIn {
     pub base_url: String,
     pub provider_name: String,
 
-    pub openai_like: bool,
+    pub openai_like: Option<bool>,
 
     pub models_list_fetch_url: Option<String>,
 
