@@ -8,7 +8,11 @@ use std::fs;
 use std::str::FromStr;
 
 use crate::ai_service::structs::ChatState;
-use crate::api::ai_api::{add_or_update_a_prompt, add_update_llm_provider, cancel_current_chat, chat_with_agent_comp, delete_a_prompt, delete_conversions, get_all_conversions, get_all_msg_same_con, get_all_prompts, list_ai_providers, list_llm_by_provider};
+use crate::api::ai_api::{
+    add_or_update_a_prompt, add_update_llm_provider, cancel_current_chat, chat_with_agent_comp,
+    delete_a_prompt, delete_conversions, get_all_conversions, get_all_msg_same_con,
+    get_all_prompts, list_ai_providers, list_llm_by_provider,
+};
 use api::lb_api::{lb_auth, market_tem, set_market};
 use log::{error, info, LevelFilter};
 use parking_lot::Mutex as ParkingLock;
@@ -28,10 +32,7 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let result = tauri::async_runtime::block_on(async { init_sqlite().await });
-            let _ = env_logger::builder()
-                .format_target(false)
-                .filter_level(LevelFilter::Debug)
-                .try_init();
+
             // 注入到 Tauri 状态管理器
             app.manage(ChatState {
                 cancel_token: ParkingLock::new(HashMap::new()),
@@ -40,8 +41,12 @@ pub fn run() {
 
             // 如果有其他状态，也在这里一并注入
             // app.manage(OtherState { ... });
-
-            setup_logger().expect("Failed to setup logger");
+            match setup_logger() {
+                Ok(_) => {}
+                Err(e) => {
+                    error!("set log failed{}", e);
+                }
+            };
 
             Ok(())
         })
@@ -73,13 +78,14 @@ fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
-
-const LOG_TIME_FORMAT: &[time::format_description::FormatItem<'_>] = format_description!(
-    "[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]"
-);
+const LOG_TIME_FORMAT: &[time::format_description::FormatItem<'_>] =
+    format_description!("[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]");
 
 fn setup_logger() -> Result<(), Box<dyn Error>> {
-    let home = dirs_next::home_dir().unwrap().join(".lb_agent").join("logs");
+    let home = dirs_next::home_dir()
+        .unwrap()
+        .join(".lb_agent")
+        .join("logs");
     fs::create_dir_all(&home)?;
     let log_file = home.join("app.log");
     fern::Dispatch::new()
@@ -94,7 +100,7 @@ fn setup_logger() -> Result<(), Box<dyn Error>> {
             ))
         })
         .level(LevelFilter::Debug)
-        .chain(fern::log_file(log_file)?)     // 输出到指定文件
+        .chain(fern::log_file(log_file)?) // 输出到指定文件
         .apply()?;
     Ok(())
 }
