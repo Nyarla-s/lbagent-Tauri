@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
+use log::warn;
 use tokio::sync::OnceCell;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
@@ -33,21 +34,34 @@ pub async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
     };
 
     for cfg in configs {
-        let response = HTTP_CLIENT
-            .get(format!("{}{}", &cfg.base_url, &cfg.models_list_fetch_url))
-            .header("Accept", "application/json")
-            .header("Authorization", format!("Bearer {}", cfg.api_key))
-            .send()
-            .await?
-            .error_for_status()?;
+        let fetch_result = async {
+            let response = HTTP_CLIENT
+                .get(format!("{}{}", &cfg.base_url, &cfg.models_list_fetch_url))
+                .header("Accept", "application/json")
+                .header("Authorization", format!("Bearer {}", cfg.api_key))
+                .send()
+                .await?
+                .error_for_status()?;
+            let resp: ModelsResponse = response.json().await?;
+            Ok::<_, reqwest::Error>(resp)
+        }.await;
 
-        let resp: ModelsResponse = response.json().await?;
-
-        res.insert(
-            cfg.provider_name.to_lowercase(),
-            resp.data.into_iter().map(|model| model.id).collect(),
-        );
+        // 处理结果：成功则插入，失败则打印日志并跳过
+        match fetch_result {
+            Ok(resp) => {
+                res.insert(
+                    cfg.provider_name.to_lowercase(),
+                    resp.data.into_iter().map(|model| model.id).collect(),
+                );
+            }
+            Err(e) => {
+                // 建议加上日志，否则出错了你在控制台什么都看不到
+                warn!("获取 {} 的模型列表失败，已跳过: {}", cfg.provider_name, e);
+                continue;
+            }
+        }
     }
+
 
     Ok(res)
 }

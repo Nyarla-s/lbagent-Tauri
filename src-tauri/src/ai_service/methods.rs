@@ -22,7 +22,7 @@ use serde_json::json;
 use tauri::State;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
-use toml_edit::{DocumentMut, Item, Table, Value};
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 pub fn list_providers() -> Result<Vec<String>, AppError> {
     let providers: Vec<String> = API_KEYS.read().keys().cloned().collect();
@@ -357,52 +357,85 @@ pub async fn get_all_msgs(
 }
 
 pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError> {
-    let api_key_parent = dirs_next::home_dir()
-        .expect("读取配置失败")
+
+    let config_dir = dirs_next::home_dir()
+        .ok_or_else(|| AppError::ParseError("无法获取用户主目录".to_string()))?
         .join(".lb_agent")
         .join("llm_key");
-    let content = fs::read_to_string(api_key_parent.clone()).unwrap_or_default();
+
+    fs::create_dir_all(&config_dir)?;
+
+    let config_path = config_dir.join("keys.toml");
+    let temp_path = config_path.with_extension("tmp");
+    let bak_path = config_path.with_extension("bak");
+
+    let content = fs::read_to_string(&config_path).unwrap_or_default();
     let mut doc = content
         .parse::<DocumentMut>()
-        .map_err(|e| AppError::ParseError(format!("load toml cfg failed {}", e)))?;
+        .map_err(|e| AppError::ParseError(format!("load toml cfg failed: {}", e)))?;
+
+    let p_name = cfg.provider_name.trim().to_lowercase();
+    let mut found = false;
+
+    let create_new_table = |c: &LLMConfigIn| {
+        let mut table = Table::new();
+        table["api_key"] = Item::Value(Value::from(c.api_key.trim()));
+        table["base_url"] = Item::Value(Value::from(c.base_url.trim()));
+        table["provider_name"] = Item::Value(Value::from(c.provider_name.trim()));
+        table
+    };
 
     if let Some(cfgs_array) = doc
         .get_mut("cfgs")
         .and_then(|item| item.as_array_of_tables_mut())
     {
-        let mut need_add = false;
         for table in cfgs_array.iter_mut() {
-            let p_name = cfg.provider_name.trim().to_lowercase();
-            let contained = table
-                .get(&*p_name)
+            let is_match = table
+                .get("provider_name")
                 .and_then(|v| v.as_str())
-                .map(|s| s == p_name)
+                .map(|s| s.trim().to_lowercase() == p_name)
                 .unwrap_or(false);
 
-            if contained {
-                set_value_preserve_decor(table, "api_key", Value::from(cfg.api_key.clone().trim()));
-                set_value_preserve_decor(
-                    table,
-                    "base_url",
-                    Value::from(cfg.base_url.clone().trim()),
-                );
-            };
-            need_add = !contained;
+            if is_match {
+                set_value_preserve_decor(table, "api_key", Value::from(cfg.api_key.trim()));
+                set_value_preserve_decor(table, "base_url", Value::from(cfg.base_url.trim()));
+                found = true;
+                break;
+            }
         }
 
-        if need_add {
-            let mut new_table = Table::new();
-            new_table["api_key"] = Item::Value(Value::from(cfg.api_key.clone()));
-            new_table["base_url"] = Item::Value(Value::from(cfg.base_url.clone()));
-            new_table["provider_name"] = Item::Value(Value::from(cfg.provider_name.clone()));
-
-            cfgs_array.push(new_table);
+        if !found {
+            cfgs_array.push(create_new_table(cfg));
         }
+    } else {
+        // 如果文档中根本没有 [[cfgs]]，则初始化一个
+        let mut array = ArrayOfTables::new();
+        array.push(create_new_table(cfg));
+        doc["cfgs"] = Item::ArrayOfTables(array);
     }
-    fs::write(api_key_parent, doc.to_string())?;
-    let _ = reload_all_config().await?;
+
+    let new_content = doc.to_string();
+
+    // 保存临时文件
+    fs::write(&temp_path, new_content)?;
+
+    // 备份源文件
+    if config_path.exists() {
+        let _ = fs::copy(&config_path, &bak_path);
+    }
+
+    if let Err(_) = fs::rename(&temp_path, &config_path) {
+        if config_path.exists() {
+            let _ = fs::remove_file(&config_path);
+        }
+        fs::rename(&temp_path, &config_path)?;
+    }
+
+    reload_all_config().await?;
+
     Ok("success".to_string())
 }
+
 
 /// 写入值时，如果 key 已存在，保留其原有的注释(decor)和前缀空白
 fn set_value_preserve_decor(table: &mut Table, key: &str, new_value: Value) {
