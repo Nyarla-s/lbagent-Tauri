@@ -55,7 +55,6 @@ pub async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
                 );
             }
             Err(e) => {
-                // 建议加上日志，否则出错了你在控制台什么都看不到
                 warn!("获取 {} 的模型列表失败，已跳过: {}", cfg.provider_name, e);
                 continue;
             }
