@@ -60,6 +60,8 @@ export function ProviderDialog({
   }, [open, initialProvider]);
 
   const handleCancel = () => {
+    setTestResult(null);
+    setError(null);
     onOpenChange(false);
   };
 
@@ -114,6 +116,8 @@ export function ProviderDialog({
       };
 
       await addUpdateLLMProvider(config);
+      setTestResult(null);
+      setError(null);
       onSaveSuccess();
       onOpenChange(false);
     } catch (err) {
@@ -145,7 +149,7 @@ export function ProviderDialog({
               value={provider}
               onChange={(e) => setProvider(e.target.value)}
               placeholder="输入供应商名称，如 openai、anthropic"
-              disabled={saving}
+              disabled={saving || !!initialProvider}
             />
           </div>
 
