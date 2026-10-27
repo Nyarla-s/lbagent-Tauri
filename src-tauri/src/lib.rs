@@ -100,6 +100,7 @@ fn setup_logger() -> Result<(), Box<dyn Error>> {
             ))
         })
         .level(LevelFilter::Debug)
+        .chain(std::io::stdout())
         .chain(fern::log_file(log_file)?) // 输出到指定文件
         .apply()?;
     Ok(())

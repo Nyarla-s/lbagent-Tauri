@@ -357,7 +357,6 @@ pub async fn get_all_msgs(
 }
 
 pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError> {
-
     let config_dir = dirs_next::home_dir()
         .ok_or_else(|| AppError::ParseError("无法获取用户主目录".to_string()))?
         .join(".lb_agent")
@@ -382,6 +381,15 @@ pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError
         table["api_key"] = Item::Value(Value::from(c.api_key.trim()));
         table["base_url"] = Item::Value(Value::from(c.base_url.trim()));
         table["provider_name"] = Item::Value(Value::from(c.provider_name.trim()));
+
+        if let Some(model_list_url) = &c.models_list_fetch_url {
+            table["models_list_fetch_url"] = Item::Value(Value::from(model_list_url.trim()));
+        }
+
+        if let Some(completions_url) = &c.completions_url {
+            table["completions_url"] = Item::Value(Value::from(completions_url.trim()));
+        }
+
         table
     };
 
@@ -399,6 +407,23 @@ pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError
             if is_match {
                 set_value_preserve_decor(table, "api_key", Value::from(cfg.api_key.trim()));
                 set_value_preserve_decor(table, "base_url", Value::from(cfg.base_url.trim()));
+
+                if let Some(model_list_url) = &cfg.models_list_fetch_url {
+                    set_value_preserve_decor(
+                        table,
+                        "models_list_fetch_url",
+                        Value::from(model_list_url.trim()),
+                    );
+                }
+
+                if let Some(completions_url) = &cfg.completions_url {
+                    set_value_preserve_decor(
+                        table,
+                        "completions_url",
+                        Value::from(completions_url.trim()),
+                    );
+                }
+
                 found = true;
                 break;
             }
@@ -435,7 +460,6 @@ pub async fn add_or_update_llm_cfg(cfg: &LLMConfigIn) -> Result<String, AppError
 
     Ok("success".to_string())
 }
-
 
 /// 写入值时，如果 key 已存在，保留其原有的注释(decor)和前缀空白
 fn set_value_preserve_decor(table: &mut Table, key: &str, new_value: Value) {
