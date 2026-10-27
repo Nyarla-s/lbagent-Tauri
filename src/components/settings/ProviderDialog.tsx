@@ -148,12 +148,12 @@ export function ProviderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{initialProvider ? '编辑提供商' : '新增提供商'}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 py-4 overflow-y-auto flex-1">
           {/* 供应商 */}
           <div className="space-y-2">
             <label className="text-sm font-medium">供应商 <span className="text-destructive">*</span></label>
