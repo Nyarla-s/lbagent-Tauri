@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
-use log::warn;
+use log::{debug, warn};
 use tokio::sync::OnceCell;
 use toml_edit::{DocumentMut, Item, Table, Value};
 

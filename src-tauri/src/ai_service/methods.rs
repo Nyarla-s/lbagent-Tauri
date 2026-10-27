@@ -13,7 +13,7 @@ use crate::ai_service::structs::{
 };
 use crate::custom_err::apperror::AppError;
 use crate::db_init::initializer_sq::get_db_pool;
-use log::info;
+use log::{debug, info};
 use parking_lot::RwLock;
 use rig::AgentBuilder;
 use rig_core::providers::openai::OpenAIConfig;
@@ -132,7 +132,7 @@ pub async fn chat_with_agent_competition(
         "user",
         chat_payload.sys_prompt_id,
     )
-    .await?;
+        .await?;
     let provider = chat_payload.provider.clone();
     let cfg = API_KEYS.read().get(&provider).cloned();
     if cfg.is_none() {
@@ -148,7 +148,7 @@ pub async fn chat_with_agent_competition(
             .get(&chat_payload.conversion_id)
             .cloned()
             .unwrap_or_default())
-        .to_string()
+            .to_string()
     };
 
     let config = cfg.clone().unwrap();
@@ -164,6 +164,7 @@ pub async fn chat_with_agent_competition(
         let agent = AgentBuilder::new(model.clone())
             .preamble("你是一个非常善于总结概括的语言大师,将收到的这句话尽量总结概括到8个字")
             .build();
+        debug!("gen title start ");
         let answer = agent
             .prompt(chat_payload.user_message.clone())
             .await
@@ -177,7 +178,8 @@ pub async fn chat_with_agent_competition(
             &*chat_payload.conversion_id,
             &*answer.output(),
         )
-        .await?;
+            .await?;
+        debug!("con iis {:?}", con);
         Some(ConversationResp {
             id: con.id,
             conversation_id: con.conversation_id,
@@ -189,7 +191,7 @@ pub async fn chat_with_agent_competition(
     };
 
     let agent = AgentBuilder::new(model).preamble(&*prompt).build();
-
+    debug!("start ask ai ");
     let result = tokio::select! {
         res = agent.prompt(all_msg) => {
             res.map_err(|e| AppError::ThirdPartyAiError(format!("prompt err: {}", e)))
@@ -205,6 +207,8 @@ pub async fn chat_with_agent_competition(
         .remove(&chat_payload.conversion_id);
 
     let answer = result?;
+    // answer.usage
+    debug!(" ------------------------------------------------------answer {:?} ",answer);
 
     {
         let mut current_msgs = all_message.history.lock();
@@ -232,7 +236,7 @@ pub async fn chat_with_agent_competition(
         "assistant",
         chat_payload.sys_prompt_id,
     )
-    .await?;
+        .await?;
 
     let res = BackMessage {
         msg: answer.output(),
@@ -255,7 +259,7 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
             &*prompt_pay_load.content,
             None,
         )
-        .await?;
+            .await?;
         Ok(res.id)
     } else {
         let res = insert_prompt(
@@ -264,7 +268,7 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
             &*prompt_pay_load.summary,
             &*prompt_pay_load.content,
         )
-        .await?;
+            .await?;
         Ok(res)
     }
 }
@@ -281,7 +285,7 @@ pub async fn delete_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
             &*prompt_pay_load.content,
             Some(OffsetDateTime::now_utc()),
         )
-        .await?;
+            .await?;
         Ok(res.id)
     } else {
         Ok(0)
