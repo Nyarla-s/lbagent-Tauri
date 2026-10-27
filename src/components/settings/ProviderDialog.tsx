@@ -35,6 +35,8 @@ export function ProviderDialog({
   const [provider, setProvider] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
+  const [modelListUrl, setModelListUrl] = useState('');
+  const [completionsUrl, setCompletionsUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,10 +52,14 @@ export function ProviderDialog({
         setProvider(initialProvider.provider);
         setApiKey(initialProvider.apiKey);
         setBaseUrl(initialProvider.baseUrl);
+        setModelListUrl((initialProvider as any).modelListUrl || '');
+        setCompletionsUrl((initialProvider as any).completionsUrl || '');
       } else {
         setProvider('');
         setApiKey('');
         setBaseUrl('');
+        setModelListUrl('');
+        setCompletionsUrl('');
       }
       setError(null);
     }
@@ -76,8 +82,12 @@ export function ProviderDialog({
     setError(null);
 
     try {
-      // 构造测试 URL
-      const testUrl = `${baseUrl.trim()}/models`;
+      // 构造测试 URL：baseUrl 拼接 modelListUrl
+      const path = modelListUrl.trim() || '/models';
+      // 确保 baseUrl 和 path 之间只有一个斜杠
+      const base = baseUrl.trim().replace(/\/+$/, '');
+      const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+      const testUrl = `${base}${normalizedPath}`;
       
       // 发送测试请求
       const response = await fetch(testUrl, {
@@ -113,6 +123,8 @@ export function ProviderDialog({
         providerName: provider.trim(),
         apiKey: apiKey.trim(),
         baseUrl: baseUrl.trim(),
+        modelsListFetchUrl: modelListUrl.trim() || undefined,
+        completionsUrl: completionsUrl.trim() || undefined,
       };
 
       await addUpdateLLMProvider(config);
@@ -174,6 +186,34 @@ export function ProviderDialog({
               placeholder="输入 Base URL，如 https://api.openai.com/v1"
               disabled={saving}
             />
+          </div>
+
+          {/* Model List URL (可选) */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Model List URL <span className="text-muted-foreground">(可选)</span></label>
+            <Input
+              value={modelListUrl}
+              onChange={(e) => setModelListUrl(e.target.value)}
+              placeholder="输入模型列表路径，如 /models"
+              disabled={saving}
+            />
+            <p className="text-xs text-muted-foreground">
+              用于获取可用模型列表的 API 路径，将与 Base URL 拼接使用
+            </p>
+          </div>
+
+          {/* Completions URL (可选) */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Completions URL <span className="text-muted-foreground">(可选)</span></label>
+            <Input
+              value={completionsUrl}
+              onChange={(e) => setCompletionsUrl(e.target.value)}
+              placeholder="输入补全接口路径，如 /chat/completions"
+              disabled={saving}
+            />
+            <p className="text-xs text-muted-foreground">
+              用于对话补全的 API 路径
+            </p>
           </div>
 
           {/* 测试结果 */}
