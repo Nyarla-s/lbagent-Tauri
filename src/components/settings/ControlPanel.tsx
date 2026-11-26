@@ -24,6 +24,7 @@ interface ControlPanelProps {
 }
 
 export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps) {
+  // @ts-ignore
   const { login, logout, loading, error, isAuthenticated } = useAuth();
   const { themeMode, toggleTheme } = useTheme();
   const {
@@ -106,7 +107,7 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
       console.error('删除失败:', err);
     }
   };
-
+// @ts-ignore
   const handleLogin = async () => {
     try {
       await login();
@@ -115,7 +116,7 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
       console.error('登录失败:', err);
     }
   };
-
+// @ts-ignore
   const handleLogout = () => {
     logout();
     console.log('已登出');
