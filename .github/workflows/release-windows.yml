@@ -20,14 +20,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-#           如果你的仓库根目录有 pnpm-lock.yaml，保留 cache: 'pnpm'；如果没有，暂时删除这一行，避免警告
-          cache: 'pnpm'
 
-      # ✅ 使用 npm 全局安装 pnpm（版本与你本地一致）
-      - name: Install pnpm
-        run: npm install -g pnpm@12.23.0
+      - name: Enable corepack
+        run: corepack enable
 
-      - name: Verify pnpm installation
+      - name: Prepare pnpm
+        run: corepack prepare pnpm@12.23.0 --activate
+
+      - name: Verify pnpm
         run: pnpm --version
 
       - name: Install Rust stable
