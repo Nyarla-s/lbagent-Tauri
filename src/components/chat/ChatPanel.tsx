@@ -163,16 +163,16 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
           >
             对话
           </button>
-          <button
-            onClick={() => setMode('tool')}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              mode === 'tool'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
-            }`}
-          >
-            工具调用
-          </button>
+          {/*<button*/}
+          {/*  onClick={() => setMode('tool')}*/}
+          {/*  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${*/}
+          {/*    mode === 'tool'*/}
+          {/*      ? 'bg-primary text-primary-foreground'*/}
+          {/*      : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'*/}
+          {/*  }`}*/}
+          {/*>*/}
+          {/*  工具调用*/}
+          {/*</button>*/}
           <button
             onClick={handleCancel}
             className="px-3 py-1 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 transition-colors text-xs font-medium"

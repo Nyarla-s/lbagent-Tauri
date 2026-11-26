@@ -357,24 +357,24 @@ export function ControlPanel({ aiConfig, conversation, chat }: ControlPanelProps
                           </>
                       )}
                   </Button>
-                  {isAuthenticated ? (
-                      <Button
-                          variant="outline"
-                          className="flex-1 border-border text-foreground hover:bg-accent"
-                          onClick={handleLogout}
-                          disabled={loading}
-                      >
-                          {loading ? '处理中...' : '登出'}
-                      </Button>
-                  ) : (
-                      <Button
-                          className="flex-1"
-                          onClick={handleLogin}
-                          disabled={loading}
-                      >
-                          {loading ? '登录中...' : '登录'}
-                      </Button>
-                  )}
+                  {/*{isAuthenticated ? (*/}
+                  {/*    <Button*/}
+                  {/*        variant="outline"*/}
+                  {/*        className="flex-1 border-border text-foreground hover:bg-accent"*/}
+                  {/*        onClick={handleLogout}*/}
+                  {/*        disabled={loading}*/}
+                  {/*    >*/}
+                  {/*        {loading ? '处理中...' : '登出'}*/}
+                  {/*    </Button>*/}
+                  {/*) : (*/}
+                  {/*    <Button*/}
+                  {/*        className="flex-1"*/}
+                  {/*        onClick={handleLogin}*/}
+                  {/*        disabled={loading}*/}
+                  {/*    >*/}
+                  {/*        {loading ? '登录中...' : '登录'}*/}
+                  {/*    </Button>*/}
+                  {/*)}*/}
               </div>
           </CardContent>
       </Card>
