@@ -1,0 +1,55 @@
+name: Release Windows App
+
+on:
+  push:
+    tags:
+      - 'v*' # 当推送 v1.0.0 等标签时触发
+  workflow_dispatch: # 允许在 GitHub 网页端手动触发
+
+jobs:
+  release-windows:
+    permissions:
+      contents: write # 必须：允许 Action 创建 Release 和上传附件
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # 如果你使用 pnpm 或 yarn，请修改这里，例如 cache: 'pnpm'
+          cache: 'pnpm'
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          # Tauri 需要 MSVC 工具链，windows-latest 默认已包含，但显式指定更稳妥
+          targets: x86_64-pc-windows-msvc
+
+      #       如果你使用 pnpm，请取消下方注释
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 8
+
+      - name: Install frontend dependencies
+        # 根据你的包管理器修改：npm install / yarn install / pnpm install
+        run: pnpm install
+
+      - name: Build and Release Tauri App
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 如果你的前端构建需要特定的环境变量，可以在这里配置
+          # VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        with:
+          tagName: v__VERSION__ # Action 会自动将 __VERSION__ 替换为 Cargo.toml 中的版本号
+          releaseName: 'MyApp v__VERSION__'
+          releaseBody: '请下载下方附件中的 Windows 安装包进行安装。'
+          releaseDraft: true # 先生成草稿，方便你修改 Release 说明后再手动发布
+          prerelease: false
+          # 指定 Tauri CLI 版本（可选，通常不需要）
+          # tauriScript: 'npm run tauri'

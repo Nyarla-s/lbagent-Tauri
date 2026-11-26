@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO stock_ratings (\n                symbol, report_period, report_period_str,scale_txt_name, report_period_txt,\n                multi_score, multi_letter, multi_score_change,\n                industry_name, industry_rank, industry_total,\n                industry_mean_score, industry_median_score\n            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 13
+    },
+    "nullable": []
+  },
+  "hash": "de33e7d4aec19036676f3ed0b9d37232df1729649de3e89faba704ae1767a991"
+}
