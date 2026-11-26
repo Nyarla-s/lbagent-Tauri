@@ -3,13 +3,13 @@ name: Release Windows App
 on:
   push:
     tags:
-      - 'v*' # 当推送 v1.0.0 等标签时触发
-  workflow_dispatch: # 允许在 GitHub 网页端手动触发
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
   release-windows:
     permissions:
-      contents: write # 必须：允许 Action 创建 Release 和上传附件
+      contents: write
     runs-on: windows-latest
 
     steps:
@@ -20,36 +20,30 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          # 如果你使用 pnpm 或 yarn，请修改这里，例如 cache: 'pnpm'
-          cache: 'pnpm'
+          cache: 'pnpm'   # 注意：这里要改成 pnpm，否则 setup-node 会去找 npm 的锁文件
+
+      # ✅ 关键步骤：安装 pnpm
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0      # 改成你项目实际使用的 pnpm 版本，或者写 latest
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          # Tauri 需要 MSVC 工具链，windows-latest 默认已包含，但显式指定更稳妥
           targets: x86_64-pc-windows-msvc
 
-      #       如果你使用 pnpm，请取消下方注释
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 8
-
       - name: Install frontend dependencies
-        # 根据你的包管理器修改：npm install / yarn install / pnpm install
-        run: pnpm install
+        run: pnpm install   # 改成 pnpm install
 
       - name: Build and Release Tauri App
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 如果你的前端构建需要特定的环境变量，可以在这里配置
-          # VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          SQLX_OFFLINE: true   # 记得加这个，避免 sqlx 宏展开报错
         with:
-          tagName: v__VERSION__ # Action 会自动将 __VERSION__ 替换为 Cargo.toml 中的版本号
+          tagName: v__VERSION__
           releaseName: 'MyApp v__VERSION__'
-          releaseBody: '请下载下方附件中的 Windows 安装包进行安装。'
-          releaseDraft: true # 先生成草稿，方便你修改 Release 说明后再手动发布
+          releaseBody: '请下载下方附件中的 Windows 安装包。'
+          releaseDraft: true
           prerelease: false
-          # 指定 Tauri CLI 版本（可选，通常不需要）
-          # tauriScript: 'npm run tauri'
