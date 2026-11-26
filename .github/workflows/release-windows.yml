@@ -20,13 +20,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'pnpm'   # 注意：这里要改成 pnpm，否则 setup-node 会去找 npm 的锁文件
+#           如果你的仓库根目录有 pnpm-lock.yaml，保留 cache: 'pnpm'；如果没有，暂时删除这一行，避免警告
+          cache: 'pnpm'
 
-      # ✅ 关键步骤：安装 pnpm
+      # ✅ 使用 npm 全局安装 pnpm（版本与你本地一致）
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.23.0      # 改成你项目实际使用的 pnpm 版本，或者写 latest
+        run: npm install -g pnpm@12.23.0
+
+      - name: Verify pnpm installation
+        run: pnpm --version
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -34,13 +36,13 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Install frontend dependencies
-        run: pnpm install   # 改成 pnpm install
+        run: pnpm install
 
       - name: Build and Release Tauri App
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SQLX_OFFLINE: true   # 记得加这个，避免 sqlx 宏展开报错
+          SQLX_OFFLINE: true
         with:
           tagName: v__VERSION__
           releaseName: 'MyApp v__VERSION__'
