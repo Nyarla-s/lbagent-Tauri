@@ -6,7 +6,7 @@ A desktop chat application built with Rust and Tauri that supports OpenAI-like p
 
 ### Installation
 
-Download the installer from the [GitHub Releases](https://github.com/your-username/your-repo/releases) page and install it like any other application.
+Download the installer from the [GitHub Releases](https://github.com/Nyarla-s/lbagent-Tauri/releases) page and install it like any other application.
 
 > **Note:** Remember to replace the link with your actual repository URL.
 
