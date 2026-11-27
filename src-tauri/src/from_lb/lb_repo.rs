@@ -1,57 +1,13 @@
-use crate::tool::common_tool::{extract_fiscal_info, json_value2string, kind_to_str};
+use crate::from_lb::lb_data_tools::{extract_fiscal_info, json_value2string, kind_to_str};
+pub(crate) use crate::from_lb::lb_structs::{
+    BaseFinancialDataRow, OptionQuoteRow, SubStockRatingsRow, SubValuationSumRow, ValuationSumRow,
+};
 use longbridge::fundamental::{FinancialReportKind, StockRatings};
 use longbridge::quote::OptionQuote;
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use sqlx::{Execute, Pool, QueryBuilder, Sqlite};
+use sqlx::{Execute, FromRow, Pool, QueryBuilder, Sqlite};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, OffsetDateTime};
-
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct OptionQuoteRow {
-    pub id: Option<i64>,
-    /// Security code
-    pub symbol: String,
-    /// Latest price
-    pub last_done: String,
-    /// Yesterday's close
-    pub prev_close: String,
-    /// Open
-    pub open: String,
-    /// High
-    pub high: String,
-    /// Low
-    pub low: String,
-    /// Time of latest price
-    #[serde(with = "time::serde::rfc3339")]
-    pub timestamp: OffsetDateTime,
-    /// Volume
-    pub volume: i64,
-    /// Turnover
-    pub turnover: String,
-    /// Security trading status
-    pub trade_status: String,
-    /// Implied volatility
-    pub implied_volatility: String,
-    /// Number of open positions
-    pub open_interest: i64,
-    /// Exprity date
-    pub expiry_date: Date,
-    /// Strike price
-    pub strike_price: String,
-    /// Contract multiplier
-    pub contract_multiplier: String,
-    /// Option type
-    pub contract_type: String,
-    /// Contract size
-    pub contract_size: String,
-    /// Option direction
-    pub direction: String,
-    /// Underlying security historical volatility of the option
-    pub historical_volatility: String,
-    /// Underlying security symbol of the option
-    pub underlying_symbol: String,
-}
 
 pub async fn add_option_quote_batch(
     quotes: &Vec<OptionQuoteRow>,
@@ -118,49 +74,6 @@ pub async fn add_option_quote_batch(
     });
     qb.build().execute(pool).await?;
     Ok(len as u64)
-}
-
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, sqlx::FromRow)]
-pub struct BaseFinancialDataRow {
-    pub symbol: String,
-
-    /// 保存时间戳，建议使用毫秒或秒，但必须统一
-    pub save_time: i64,
-
-    /// 类别：bs、cf、is 等
-    pub kind: String,
-
-    /// 指标字段
-    pub indicator: String,
-
-    /// 行业排名
-    pub industry_ranking: Option<String>,
-
-    /// 货币
-    pub currency: Option<String>,
-
-    /// 报告期标签，例如：FY 2024
-    pub period: String,
-
-    /// 财政年度
-    pub year: Option<i32>,
-
-    pub quarter_str: Option<String>,
-
-    /// 报告期结束时间
-    pub fp_end: Option<String>,
-
-    /// 报告值，以字符串保存，避免浮点数精度丢失
-    pub value: Option<String>,
-
-    /// 比率值，以字符串保存，避免浮点数精度丢失
-    pub ratio: Option<String>,
-
-    /// 比率值是否为百分比
-    pub percent: bool,
-
-    /// 同比增长率，以字符串保存，避免浮点数精度丢失
-    pub yoy: Option<String>,
 }
 
 pub async fn add_base_financial_data_batch(
@@ -342,43 +255,6 @@ pub async fn batch_insert_stock_ratings(
     Ok(len as u64)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct SubStockRatingsRow {
-    /// 对应的stock rating 格式 symbol_reportperiodyear_reportperiodstr
-    pub stock_rating_key: String,
-
-    /// RatingCategory kind
-    pub rating_type: i32,
-
-    /// RatingIndicator name
-    pub indicator_name: String,
-
-    /// RatingIndicator score
-    #[serde(default)]
-    pub indicator_score: String,
-
-    /// RatingIndicator Letter
-    #[serde(default)]
-    pub indicator_letter: String,
-
-    /// RatingLeafIndicator name
-    pub sub_indicator_name: String,
-
-    /// RatingLeafIndicator value
-    #[serde(default)]
-    pub sub_indicator_value: String,
-
-    /// RatingLeafIndicator value_type  hint, e.g. `"percent"`
-    #[serde(default)]
-    pub sub_indicator_value_type: String,
-
-    #[serde(default)]
-    pub sub_indicator_score: String,
-    /// Letter grade
-    #[serde(default)]
-    pub sub_indicator_letter: String,
-}
-
 pub async fn batch_insert_sub_stock_ratings(
     pool: &Pool<Sqlite>,
     sub_ratings: Vec<SubStockRatingsRow>,
@@ -417,21 +293,6 @@ pub async fn batch_insert_sub_stock_ratings(
     Ok(len as u64)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ValuationSumRow {
-    pub symbol: String,
-    // pe、pb、ps、dvd_yld
-    pub kind: String,
-    // save time
-    pub timestamp: OffsetDateTime,
-
-    pub high_value: Option<Decimal>,
-    pub middle_value: Option<Decimal>,
-    pub low_value: Option<Decimal>,
-
-    pub desc: String,
-}
-
 pub async fn batch_insert_stock_sum_valuations(
     pool: &Pool<Sqlite>,
     data_list: &Vec<ValuationSumRow>,
@@ -464,16 +325,6 @@ pub async fn batch_insert_stock_sum_valuations(
     }
 
     Ok(total_rows_affected)
-}
-
-pub struct SubValuationSumRow {
-    pub symbol: String,
-    // pe、pb、ps、dvd_yld
-    pub kind: String,
-
-    pub timestamp: OffsetDateTime,
-
-    pub value: Option<Decimal>,
 }
 
 pub async fn batch_insert_stock_sub_valuations(
@@ -1091,17 +942,107 @@ pub async fn query_sub_stock_ratings_paginated(
     ))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct LbAgentCfg {
+    pub date: String,
+    pub attribute: String,
+    pub cfg: String,
+}
+
+pub async fn insert_cfg(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+    cfg: &str,
+) -> Result<i64, sqlx::Error> {
+    let result = sqlx::query("INSERT INTO lb_agent_set_cfg (attribute, cfg) VALUES (?, ?)")
+        .bind(attribute)
+        .bind(cfg)
+        .execute(pool)
+        .await?;
+
+    Ok(result.last_insert_rowid())
+}
+
+pub async fn upsert_by_attribute(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+    new_cfg: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO lb_agent_set_cfg (attribute, cfg) VALUES (?, ?)
+        ON CONFLICT(attribute)
+        DO UPDATE SET
+            cfg = excluded.cfg,
+            date = datetime('now', 'localtime')
+        "#,
+    )
+    .bind(attribute)
+    .bind(new_cfg)
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn get_max_id_by_conversation_id(
+    pool: &Pool<Sqlite>,
+    conversation_id: &str,
+) -> Result<i64, sqlx::Error> {
+    let max_id: Option<i64> = Option::from(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT MAX(message_id) FROM chat_messages WHERE conversation_id = ?",
+        )
+        .bind(conversation_id)
+        .fetch_one(pool)
+        .await?,
+    );
+
+    Ok(max_id.unwrap_or(0))
+}
+
+pub async fn get_cfg_by_attribute(
+    pool: &Pool<Sqlite>,
+    attribute: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    // query_scalar 专门用于查询单列，直接返回 String
+    let cfg: Option<String> =
+        sqlx::query_scalar("SELECT cfg FROM lb_agent_set_cfg WHERE attribute = ?")
+            .bind(attribute)
+            .fetch_optional(pool) // 找不到时会抛出 RowNotFound 错误
+            .await?;
+
+    Ok(cfg)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBIn {
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct PromptDBOut {
+    pub id: i64,
+    pub name: String,
+    pub summary: String,
+    pub content: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // 引用当前文件的代码
     use crate::db_init::initializer_sq::create_db;
-    use crate::tool::common_tool::{
+
+    use crate::from_lb::lb_data_tools::{
         option_quote2option_quote_row, parse_financial_json, stock_rating2sub_stock_ratings_row,
         valuation_data2valuation_sum_row, valuation_metric_data2sub_valuation_row,
     };
-    use crate::tool::test_data::{
+    use crate::from_lb::test_data::{
         BASETESTDATAAPPL, OPTION_TEST_DATA, RATINGSUMTESTDATA, VALUATION,
     };
+
     use longbridge::fundamental::ValuationData;
     use longbridge::quote::OptionQuote;
     use serde_json::from_str;
@@ -1455,8 +1396,6 @@ mod tests {
         assert_eq!(res.total_pages, 0);
     }
 
-
-
     //     query_sub_stock_ratings_paginated test -------------------------------------------------
     /// 测试 1: 仅传必传条件 (查询 AAPL 2024 Q1 的所有子指标)
     #[tokio::test]
@@ -1520,7 +1459,6 @@ mod tests {
         assert_eq!(res.items[0].sub_indicator_name, "Net Profit YoY");
         assert_eq!(res.items[1].sub_indicator_name, "Net Profit YoY");
     }
-
 
     /// 测试 4: 分页测试
     #[tokio::test]

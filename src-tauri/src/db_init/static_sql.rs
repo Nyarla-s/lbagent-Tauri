@@ -26,7 +26,7 @@ static SQLITE_OPTION_QUOTE_REALTIME: &'static str = r#"CREATE TABLE IF NOT EXIST
     update_time         TEXT    NOT NULL
 );
 "#;
-static SQLITE_OPTION_QUOTE_REALTIME_NAME: &'static str = "option_quote_realtime Table";
+
 static OPT_SYMBOL: &str = r#"
 CREATE TABLE IF NOT EXISTS option_detail_status (
     symbol_opt TEXT    NOT NULL,        -- 期权代码
@@ -34,8 +34,6 @@ CREATE TABLE IF NOT EXISTS option_detail_status (
     PRIMARY KEY (symbol_opt)
 );
 "#;
-
-static OPT_SYMBOL_NAME: &str = "option_detail_status Table";
 
 static BASE_FINANCIAL_DATA: &str = r#"
 CREATE TABLE IF NOT EXISTS  base_financial_data (
@@ -56,8 +54,6 @@ CREATE TABLE IF NOT EXISTS  base_financial_data (
                                      yoy TEXT                        -- 同比增长率，Decimal 用字符串存储
 );
 "#;
-
-static BASE_FINANCIAL_DATA_NAME: &str = "base_financial_data Table";
 
 static RATING_SUM_DATA: &str = r#"
 
@@ -89,8 +85,6 @@ CREATE TABLE IF NOT EXISTS stock_ratings (
 );
 
 "#;
-
-static RATING_SUM_DATA_NAME: &str = "stock_ratings Table";
 
 static SUB_RATING_DATA: &str = r#"
 
@@ -129,8 +123,6 @@ CREATE TABLE IF NOT EXISTS sub_stock_ratings (
 
 "#;
 
-static SUB_RATING_DATA_NAME: &str = "sub_stock_ratings Table";
-
 static VALUATION_SUM: &str = r#"
 
 CREATE TABLE IF NOT EXISTS valuation_sum (
@@ -146,8 +138,6 @@ CREATE TABLE IF NOT EXISTS valuation_sum (
 
 "#;
 
-static VALUATION_SUM_NAME: &str = "valuation_sum_row Table";
-
 static SUB_VALUATION: &str = r#"
 
 CREATE TABLE IF NOT EXISTS sub_valuation (
@@ -160,40 +150,125 @@ CREATE TABLE IF NOT EXISTS sub_valuation (
 
 "#;
 
-static SUB_VALUATION_NAME: &str = "valuation_sum_row Table";
+static LB_AGENT_SET_CFG: &str = r#"
+
+CREATE TABLE IF NOT EXISTS lb_agent_set_cfg (
+    attribute TEXT NOT NULL UNIQUE,
+    cfg TEXT NOT NULL,
+    date TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+"#;
+static CHAT_MESSAGE_TABLE: &str = r#"
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    -- 全局物理主键 (自增)，保证每一行在数据库层面的绝对唯一
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    -- 会话 ID
+    conversation_id TEXT NOT NULL,
+
+    -- 局部消息 ID (在同一个会话下唯一且单调递增，建议使用 INTEGER)
+    message_id INTEGER NOT NULL,
+
+    -- 消息具体内容
+    message TEXT NOT NULL,
+
+    -- 角色
+    role TEXT NOT NULL CHECK (role IN ('system', 'user', 'assistant', 'tool')),
+
+    -- 是否隔离
+    isolated INTEGER NOT NULL DEFAULT 0,
+
+    -- 系统提示词 ID
+    prompt_id INTEGER,
+
+    -- 创建时间
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    -- 软删除时间
+    deleted_at DATETIME DEFAULT NULL,
+
+    -- [核心优化] 联合唯一约束：保证同一会话下 message_id 绝对不重复
+    -- SQLite 会自动为 UNIQUE 约束创建一个底层唯一索引
+    UNIQUE(conversation_id, message_id)
+);
+
+-- 1. 核心查询索引：优化“查询某会话下未删除的消息，并按 message_id 排序”
+-- 这个索引完美覆盖了最常见的列表查询和游标分页
+CREATE INDEX IF NOT EXISTS idx_conv_del_msg
+ON chat_messages(conversation_id, deleted_at, message_id);
+
+-- 2. 系统提示词索引
+CREATE INDEX IF NOT EXISTS idx_sys_prompt
+ON chat_messages(prompt_id);
+
+"#;
+
+static PROMPT_TABLE: &str = r#"
+
+CREATE TABLE IF NOT EXISTS prompts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    summary TEXT NOT NULL,
+    content TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+"#;
+
+static CONVERSATIONS_TABLE: &str = r#"
+
+CREATE TABLE IF NOT EXISTS conversation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    isolated BOOLEAN NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversation_created_at ON conversation(created_at);
+CREATE INDEX IF NOT EXISTS idx_conversation_deleted_at ON conversation(deleted_at);
+
+"#;
 
 pub struct TableInit {
-    pub table_name: &'static str,
     pub create_sql: &'static str,
 }
 
-pub static TABLES_NEEDED: [TableInit; 7] = [
+pub static TABLES_NEEDED: [TableInit; 11] = [
     TableInit {
-        table_name: SQLITE_OPTION_QUOTE_REALTIME_NAME,
         create_sql: SQLITE_OPTION_QUOTE_REALTIME,
     },
     TableInit {
-        table_name: OPT_SYMBOL_NAME,
         create_sql: OPT_SYMBOL,
     },
     TableInit {
-        table_name: BASE_FINANCIAL_DATA_NAME,
         create_sql: BASE_FINANCIAL_DATA,
     },
     TableInit {
-        table_name: RATING_SUM_DATA_NAME,
         create_sql: RATING_SUM_DATA,
     },
     TableInit {
-        table_name: SUB_RATING_DATA_NAME,
         create_sql: SUB_RATING_DATA,
     },
     TableInit {
-        table_name: VALUATION_SUM_NAME,
         create_sql: VALUATION_SUM,
     },
     TableInit {
-        table_name: SUB_VALUATION_NAME,
         create_sql: SUB_VALUATION,
+    },
+    TableInit {
+        create_sql: LB_AGENT_SET_CFG,
+    },
+    TableInit {
+        create_sql: CHAT_MESSAGE_TABLE,
+    },
+    TableInit {
+        create_sql: PROMPT_TABLE,
+    },
+    TableInit {
+        create_sql: CONVERSATIONS_TABLE,
     },
 ];

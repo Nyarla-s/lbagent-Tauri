@@ -1,68 +1,28 @@
-use crate::repo::sqlite_repo::{
-    BaseFinancialDataRow, OptionQuoteRow, SubStockRatingsRow, SubValuationSumRow, ValuationSumRow,
+use crate::custom_err::apperror::AppError;
+use crate::from_lb::lb_structs::{
+    BaseFinancialDataRow, Category, OptionQuoteRow, Root, SubStockRatingsRow, SubValuationSumRow,
+    ValuationSumRow,
 };
 use longbridge::fundamental::{FinancialReportKind, StockRatings, ValuationData};
 use longbridge::quote::{OptionDirection, OptionQuote, OptionType};
+use longbridge::{Config, Market};
 use regex::Regex;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
 use std::str::FromStr;
+use std::sync::{Arc, OnceLock};
 use time::OffsetDateTime;
 
-// ---- 中间结构体 ----
-#[derive(Deserialize)]
-struct Root {
-    #[serde(rename = "IS")]
-    is: Option<Category>,
-    #[serde(rename = "CF")]
-    cf: Option<Category>,
-    #[serde(rename = "BS")]
-    bs: Option<Category>,
+pub static LB_CONFIG: OnceLock<Arc<Config>> = OnceLock::new();
+pub static MARKET_SAT: OnceLock<Market> = OnceLock::new();
+
+pub fn get_config() -> Result<Arc<Config>, AppError> {
+    LB_CONFIG.get().cloned().ok_or(AppError::Unauthorized())
 }
-#[derive(Deserialize)]
-struct Category {
-    #[serde(default)]
-    indicators: Vec<Indicator>,
-    #[serde(default)]
-    currency: Option<String>,
-}
-#[derive(Deserialize)]
-struct Indicator {
-    #[serde(default)]
-    accounts: Vec<Account>,
-    #[serde(default)]
-    currency: Option<String>,
-    #[serde(default)]
-    title: Option<String>,
-}
-#[derive(Deserialize)]
-struct Account {
-    #[serde(default)]
-    field: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    industry_ranking: Option<String>,
-    #[serde(default)]
-    values: Vec<ValueEntry>,
-}
-#[derive(Deserialize)]
-struct ValueEntry {
-    #[serde(default)]
-    fp_end: Option<String>,
-    #[serde(default)]
-    period: Option<String>,
-    #[serde(default)]
-    year: Option<i32>,
-    #[serde(default)]
-    value: Option<String>,
-    #[serde(default)]
-    ratio: Option<String>,
-    #[serde(default)]
-    yoy: Option<String>,
-    #[serde(default)]
-    percent: Option<bool>,
+
+pub fn get_market() -> Result<&'static Market, AppError> {
+    MARKET_SAT.get().ok_or(AppError::UnSetMarket)
 }
 
 // ---- 工具函数 ----
@@ -192,12 +152,7 @@ pub fn extract_fiscal_info(input: &str) -> Option<FiscalInfo> {
 }
 
 /// 从字符串中提取年份和季度。 类似q2 2027
-/// 逻辑：匹配4位数字，然后抓取紧随其后的非空白字符作为“季度”部分。
 pub fn r_extract_fiscal_info(input: &str) -> Option<FiscalInfo> {
-    // 正则解释：
-    // (\d{4})          - 第一个捕获组：匹配 4 位数字（年份）
-    // [ \t]*           - 匹配可选的空格或制表符（处理 "2026 Q1" 或 "2026Q1"）
-    // (\S+)         - 第二个捕获组：匹配接下来的一串非空白字符（这就是季度部分）
     let re = Regex::new(r"(\S+)[ \t]*(\d{4})").unwrap();
 
     if let Some(caps) = re.captures(input) {
@@ -387,7 +342,7 @@ pub fn valuation_metric_data2sub_valuation_row(
     res
 }
 
-pub fn option_type_to_str(t: &OptionType) -> &'static str {
+pub(crate) fn option_type_to_str(t: &OptionType) -> &'static str {
     match t {
         OptionType::Unknown => "Unknown",
         OptionType::American => "A",
@@ -395,7 +350,7 @@ pub fn option_type_to_str(t: &OptionType) -> &'static str {
     }
 }
 
-pub fn option_direction_to_str(d: &OptionDirection) -> &'static str {
+pub(crate) fn option_direction_to_str(d: &OptionDirection) -> &'static str {
     match d {
         OptionDirection::Unknown => "Unknown",
         OptionDirection::Put => "P",
@@ -403,7 +358,7 @@ pub fn option_direction_to_str(d: &OptionDirection) -> &'static str {
     }
 }
 
-pub fn kind_to_str(kind: &FinancialReportKind) -> &'static str {
+pub(crate) fn kind_to_str(kind: &FinancialReportKind) -> &'static str {
     match kind {
         FinancialReportKind::IncomeStatement => "IS",
         FinancialReportKind::BalanceSheet => "BS",
@@ -413,7 +368,7 @@ pub fn kind_to_str(kind: &FinancialReportKind) -> &'static str {
 }
 
 /// 处理 null 或 不同类型到字符串的转换
-pub fn json_value2string(val: Value) -> String {
+pub(crate) fn json_value2string(val: Value) -> String {
     match val {
         Value::Null => "".to_string(), // 如果是空，存入空字符串或按需处理
         Value::Number(n) => n.to_string(),
@@ -422,7 +377,7 @@ pub fn json_value2string(val: Value) -> String {
     }
 }
 
-pub fn option_quote2option_quote_row(raw_quote: &Vec<OptionQuote>) -> Vec<OptionQuoteRow> {
+pub(crate) fn option_quote2option_quote_row(raw_quote: &Vec<OptionQuote>) -> Vec<OptionQuoteRow> {
     let mut res = Vec::<OptionQuoteRow>::new();
     for quote in raw_quote {
         let tmp = OptionQuoteRow {
@@ -457,8 +412,7 @@ pub fn option_quote2option_quote_row(raw_quote: &Vec<OptionQuote>) -> Vec<Option
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tool::common_tool::parse_financial_json;
-    use crate::tool::test_data::BASETESTDATAAPPL;
+    use crate::from_lb::test_data::BASETESTDATAAPPL;
 
     #[test]
     fn parse_financial_json_test() {

@@ -1,13 +1,16 @@
-use anyhow::{Result, bail};
+use crate::db_init::static_sql::TABLES_NEEDED;
+use anyhow::{bail, Result};
 use log::info;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::{Pool, Sqlite, SqlitePool};
 use std::fs;
 use std::sync::LazyLock;
-use tokio::sync::OnceCell;
-use crate::db_init::static_sql::TABLES_NEEDED;
+use std::sync::OnceLock;
 
-pub static SQLITE_POOL: LazyLock<OnceCell<SqlitePool>> = LazyLock::new(|| OnceCell::new());
+pub static SQLITE_POOL: OnceLock<SqlitePool> = OnceLock::new();
+pub fn get_db_pool() -> &'static SqlitePool {
+    SQLITE_POOL.get().expect("数据库初始化失败")
+}
 pub async fn init_sqlite() -> Result<String> {
     info!("init_sqlite");
     match create_db().await {
@@ -44,7 +47,7 @@ pub async fn create_db() -> Result<SqlitePool> {
         .await;
     match res {
         Ok(pool) => {
-            SQLITE_POOL.get_or_init(|| async { pool.clone() }).await;
+            SQLITE_POOL.get_or_init(|| pool.clone());
             Ok(pool)
         }
         Err(e) => bail!("failed create sqlite db, err is {}", e),
@@ -62,13 +65,13 @@ pub async fn create_all_tables() -> Result<String> {
     println!("start create tables...");
 
     for table in TABLES_NEEDED.iter() {
-        create_table(&pool.clone(), table.table_name, table.create_sql).await?;
+        create_table(&pool.clone(), table.create_sql).await?;
     }
 
     Ok(String::from("all table created success"))
 }
 
-async fn create_table(pool: &Pool<Sqlite>, table_name: &str, table_sql: &str) -> Result<String> {
+async fn create_table(pool: &Pool<Sqlite>, table_sql: &str) -> Result<String> {
     let res = sqlx::query(table_sql).execute(pool).await;
     match res {
         Ok(_) => Ok(String::from("table_name success")),
