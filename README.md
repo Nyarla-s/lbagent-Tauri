@@ -8,8 +8,6 @@ A desktop chat application built with Rust and Tauri that supports OpenAI-like p
 
 Download the installer from the [GitHub Releases](https://github.com/Nyarla-s/lbagent-Tauri/releases) page and install it like any other application.
 
-> **Note:** Remember to replace the link with your actual repository URL.
-
 ### Uninstallation
 
 If you want to uninstall, run `uninstall.exe` and choose the option to remove all files.
@@ -31,4 +29,4 @@ You also need to create a `.env` file at `src-tauri/.env` and configure the SQLi
 ```env
 DATABASE_URL="sqlite://x:/xx/stock.db"
 
-### rag and function call are planed
+## rag and function call are planed
