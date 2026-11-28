@@ -131,7 +131,7 @@ pub async fn get_prompt_by_name(
     Ok(prompt)
 }
 
-pub async fn del_prompt_by_name(pool: &Pool<Sqlite>, name: &str) -> Result<i64, sqlx::Error> {
+pub async fn del_prompt_by_name_physic(pool: &Pool<Sqlite>, name: &str) -> Result<i64, sqlx::Error> {
     let result = sqlx::query("DELETE FROM prompts WHERE name = ?")
         .bind(name)
         .execute(pool)

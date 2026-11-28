@@ -6,8 +6,8 @@ use std::fs;
 
 use crate::ai_service::ai_db_service::save_single_chat_message;
 use crate::ai_service::ai_repo::{
-    del_prompt_by_name, get_all_prompts, get_messages_by_conversation_id, get_prompt_by_name,
-    insert_prompt, update_prompt_by_id,
+    del_prompt_by_name_physic, get_all_prompts, get_messages_by_conversation_id,
+    get_prompt_by_name, insert_prompt, update_prompt_by_id,
 };
 use crate::ai_service::structs::{
     BackMessage, ChatRequestDto, ChatState, ConversationDBFull, ConversationResp, LLMConfigIn,
@@ -270,15 +270,7 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
         let former_prompt = get_prompt_by_name(pool, &prompt_pay_load.name).await?;
 
         if let Some(f_prompt) = former_prompt {
-            let _ = update_prompt_by_id(
-                pool,
-                f_prompt.id,
-                &format!("{}-{}", f_prompt.name, OffsetDateTime::now_utc()),
-                &prompt_pay_load.summary,
-                &prompt_pay_load.content,
-                Some(OffsetDateTime::now_utc()),
-            )
-            .await?;
+            let _ = del_prompt_by_name_physic(pool, &f_prompt.name).await?;
         };
 
         let res = insert_prompt(
