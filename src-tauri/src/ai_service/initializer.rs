@@ -1,12 +1,12 @@
 use crate::ai_service::structs::{LLMConfig, LLMConfigIn};
 use crate::custom_err::apperror::AppError;
+use log::{debug, warn};
 use parking_lot::RwLock;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::sync::LazyLock;
-use log::{debug, warn};
 use tokio::sync::OnceCell;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
@@ -44,7 +44,8 @@ pub async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
                 .error_for_status()?;
             let resp: ModelsResponse = response.json().await?;
             Ok::<_, reqwest::Error>(resp)
-        }.await;
+        }
+        .await;
 
         // 处理结果：成功则插入，失败则打印日志并跳过
         match fetch_result {
@@ -60,7 +61,6 @@ pub async fn fetch_models() -> Result<HashMap<String, Vec<String>>, AppError> {
             }
         }
     }
-
 
     Ok(res)
 }
@@ -94,12 +94,17 @@ struct LLMCfgs {
 
 //  返回提供者和对应的配置
 pub fn load_api_key_from_env() -> Result<HashMap<String, LLMConfig>, AppError> {
-    let api_key_parent = dirs_next::home_dir()
-        .expect("读取配置失败")
+    let home = dirs_next::home_dir()
+        .unwrap()
         .join(".lb_agent")
         .join("llm_key");
+    fs::create_dir_all(&home)?;
 
-    let cfg_path = api_key_parent.join("keys.toml");
+    let cfg_path = home.join("keys.toml");
+
+    if !cfg_path.exists() {
+        return Ok(HashMap::new());
+    };
 
     let content = fs::read_to_string(&cfg_path)?;
     let app_config: LLMCfgs = toml::from_str(&content)
