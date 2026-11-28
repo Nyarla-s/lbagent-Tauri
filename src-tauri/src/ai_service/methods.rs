@@ -1,11 +1,13 @@
 use crate::ai_service::initializer::{
     get_models_or_empty, initialize_llm_cfg, API_KEYS, MODEL_LISTS,
 };
+use std::fmt::format;
 use std::fs;
 
 use crate::ai_service::ai_db_service::save_single_chat_message;
 use crate::ai_service::ai_repo::{
-    get_all_prompts, get_messages_by_conversation_id, insert_prompt, update_prompt_by_id,
+    del_prompt_by_name, get_all_prompts, get_messages_by_conversation_id, get_prompt_by_name,
+    insert_prompt, update_prompt_by_id,
 };
 use crate::ai_service::structs::{
     BackMessage, ChatRequestDto, ChatState, ConversationDBFull, ConversationResp, LLMConfigIn,
@@ -132,7 +134,7 @@ pub async fn chat_with_agent_competition(
         "user",
         chat_payload.sys_prompt_id,
     )
-        .await?;
+    .await?;
     let provider = chat_payload.provider.clone();
     let cfg = API_KEYS.read().get(&provider).cloned();
     if cfg.is_none() {
@@ -148,7 +150,7 @@ pub async fn chat_with_agent_competition(
             .get(&chat_payload.conversion_id)
             .cloned()
             .unwrap_or_default())
-            .to_string()
+        .to_string()
     };
 
     let config = cfg.clone().unwrap();
@@ -178,7 +180,7 @@ pub async fn chat_with_agent_competition(
             &*chat_payload.conversion_id,
             &*answer.output(),
         )
-            .await?;
+        .await?;
         debug!("con iis {:?}", con);
         Some(ConversationResp {
             id: con.id,
@@ -208,7 +210,10 @@ pub async fn chat_with_agent_competition(
 
     let answer = result?;
     // answer.usage
-    debug!(" ------------------------------------------------------answer {:?} ",answer);
+    debug!(
+        " ------------------------------------------------------answer {:?} ",
+        answer
+    );
 
     {
         let mut current_msgs = all_message.history.lock();
@@ -236,7 +241,7 @@ pub async fn chat_with_agent_competition(
         "assistant",
         chat_payload.sys_prompt_id,
     )
-        .await?;
+    .await?;
 
     let res = BackMessage {
         msg: answer.output(),
@@ -254,21 +259,35 @@ pub async fn add_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
         let res = update_prompt_by_id(
             pool,
             id_up,
-            &*prompt_pay_load.name,
-            &*prompt_pay_load.summary,
-            &*prompt_pay_load.content,
+            &prompt_pay_load.name,
+            &prompt_pay_load.summary,
+            &prompt_pay_load.content,
             None,
         )
-            .await?;
+        .await?;
         Ok(res.id)
     } else {
+        let former_prompt = get_prompt_by_name(pool, &prompt_pay_load.name).await?;
+
+        if let Some(f_prompt) = former_prompt {
+            let _ = update_prompt_by_id(
+                pool,
+                f_prompt.id,
+                &format!("{}-{}", f_prompt.name, OffsetDateTime::now_utc()),
+                &prompt_pay_load.summary,
+                &prompt_pay_load.content,
+                Some(OffsetDateTime::now_utc()),
+            )
+            .await?;
+        };
+
         let res = insert_prompt(
             pool,
-            &*prompt_pay_load.name,
-            &*prompt_pay_load.summary,
-            &*prompt_pay_load.content,
+            &prompt_pay_load.name,
+            &prompt_pay_load.summary,
+            &prompt_pay_load.content,
         )
-            .await?;
+        .await?;
         Ok(res)
     }
 }
@@ -285,7 +304,7 @@ pub async fn delete_prompt(prompt_pay_load: &Prompt) -> Result<i64, AppError> {
             &*prompt_pay_load.content,
             Some(OffsetDateTime::now_utc()),
         )
-            .await?;
+        .await?;
         Ok(res.id)
     } else {
         Ok(0)
