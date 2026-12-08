@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::State;
 use time::OffsetDateTime;
+use tokio::select;
 use tokio_util::sync::CancellationToken;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
@@ -194,7 +195,7 @@ pub async fn chat_with_agent_competition(
 
     let agent = AgentBuilder::new(model).preamble(&*prompt).build();
     debug!("start ask ai ");
-    let result = tokio::select! {
+    let result = select! {
         res = agent.prompt(all_msg) => {
             res.map_err(|e| AppError::ThirdPartyAiError(format!("prompt err: {}", e)))
         }
@@ -513,9 +514,4 @@ pub async fn reload_all_config() -> Result<(), AppError> {
     }
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 }

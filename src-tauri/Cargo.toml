@@ -12,7 +12,7 @@ edition = "2021"
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "lbagent_tauri_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.7.1", features = [] }
@@ -30,7 +30,6 @@ sqlx = { version = "0.7.4", features = ["runtime-tokio", "sqlite", "macros", "ti
 dirs-next = "2"
 log = "0.4"
 fern = "0.7"
-env_logger = "0.11"
 rust_decimal = "1.42.1"
 regex = "1.12.4"
 reqwest = { version = "0.13.4", features = ["json"] }
