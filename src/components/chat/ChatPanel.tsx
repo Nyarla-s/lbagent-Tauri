@@ -10,6 +10,15 @@ import { useConversation } from '@/hooks/useConversation';
 import { useChat } from '@/hooks/useChat';
 import { cancelCurrentChat } from '@/api/ai';
 import type { ConversationResp } from '@/types/chat';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 interface ChatPanelProps {
   aiConfig: ReturnType<typeof useAIConfig>;
@@ -25,6 +34,9 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
   
   // 跟踪是否已添加当前对话到列表
   const [hasAddedToList, setHasAddedToList] = useState(false);
+
+  // 控制 prompt 警告弹窗
+  const [showPromptWarning, setShowPromptWarning] = useState(false);
 
   // 模式选择：对话 / 工具调用（二选一）
   const [mode, setMode] = useState<'chat' | 'tool'>('chat');
@@ -70,6 +82,12 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
   }, [conversationId]);
 
   const handleSend = async () => {
+    // 检查是否已选择 prompt
+    if (!selectedPrompt || selectedPrompt.id === null) {
+      setShowPromptWarning(true);
+      return;
+    }
+
     // 根据 conversationId 查找对话列表中对应项的 id
     const currentConversation = conversations.find(
       c => c.conversationId === conversationId
@@ -79,7 +97,7 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
       currentConfig.provider,
       currentConfig.model,
       currentConfig.sysPrompt,
-      selectedPrompt?.id ?? null,
+      selectedPrompt.id,
       currentConversation?.id ?? null
     );
 
@@ -181,6 +199,21 @@ export function ChatPanel({ aiConfig, conversation, chat }: ChatPanelProps) {
           </button>
         </div>
       </div>
+
+      {/* Prompt 警告弹窗 */}
+      <Dialog open={showPromptWarning} onOpenChange={setShowPromptWarning}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>提示</DialogTitle>
+            <DialogDescription>
+              请添加 prompt 后再发送消息。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setShowPromptWarning(false)}>确定</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

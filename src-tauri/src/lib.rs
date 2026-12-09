@@ -31,6 +31,12 @@ mod from_lb;
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            match setup_logger() {
+                Ok(_) => {}
+                Err(e) => {
+                    error!("set log failed{}", e);
+                }
+            };
             let result = tauri::async_runtime::block_on(async { init_sqlite().await });
 
             // 注入到 Tauri 状态管理器
@@ -38,15 +44,6 @@ pub fn run() {
                 cancel_token: ParkingLock::new(HashMap::new()),
                 history: ParkingLock::new(HashMap::new()),
             });
-
-            // 如果有其他状态，也在这里一并注入
-            // app.manage(OtherState { ... });
-            match setup_logger() {
-                Ok(_) => {}
-                Err(e) => {
-                    error!("set log failed{}", e);
-                }
-            };
 
             Ok(())
         })

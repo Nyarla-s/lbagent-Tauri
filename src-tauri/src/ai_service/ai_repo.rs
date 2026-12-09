@@ -1,8 +1,6 @@
 use crate::ai_service::structs::{
-    ChatMessageDbIn, ChatMessageDbOut, ConversationDBFull, Prompt, PromptDBOut,
+    ChatMessageDbIn, ChatMessageDbOut, ConversationDBFull, PromptDBOut,
 };
-use crate::db_init::initializer_sq::get_db_pool;
-use log::info;
 use sqlx::{Pool, QueryBuilder, Sqlite, SqliteConnection, SqlitePool};
 use time::OffsetDateTime;
 
@@ -89,10 +87,6 @@ pub async fn update_prompt_by_id(
     Ok(updated_prompt)
 }
 
-pub async fn get_a_prompt(id: i64, pool: &SqlitePool) -> Result<PromptDBOut, sqlx::Error> {
-    Ok(get_prompt_by_id(pool, id).await?)
-}
-
 pub async fn insert_prompt(
     pool: &Pool<Sqlite>,
     name: &str,
@@ -109,14 +103,16 @@ pub async fn insert_prompt(
 }
 
 /// 根据 id 查找 prompt
-pub async fn get_prompt_by_id(pool: &Pool<Sqlite>, id: i64) -> Result<PromptDBOut, sqlx::Error> {
+pub async fn get_prompt_by_id(
+    pool: &Pool<Sqlite>,
+    id: i64,
+) -> Result<Option<PromptDBOut>, sqlx::Error> {
     let prompt = sqlx::query_as::<_, PromptDBOut>(
         "SELECT id, name, summary, content FROM prompts WHERE id = ?",
     )
     .bind(id)
-    .fetch_one(pool)
+    .fetch_optional(pool)
     .await?;
-
     Ok(prompt)
 }
 
@@ -124,15 +120,24 @@ pub async fn get_prompt_by_id(pool: &Pool<Sqlite>, id: i64) -> Result<PromptDBOu
 pub async fn get_prompt_by_name(
     pool: &Pool<Sqlite>,
     name: &str,
-) -> Result<PromptDBOut, sqlx::Error> {
+) -> Result<Option<PromptDBOut>, sqlx::Error> {
     let prompt = sqlx::query_as::<_, PromptDBOut>(
         "SELECT id, name, summary, content FROM prompts WHERE name = ?",
     )
     .bind(name)
-    .fetch_one(pool)
+    .fetch_optional(pool)
     .await?;
 
     Ok(prompt)
+}
+
+pub async fn del_prompt_by_name_physic(pool: &Pool<Sqlite>, name: &str) -> Result<i64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM prompts WHERE name = ?")
+        .bind(name)
+        .execute(pool)
+        .await?;
+
+    Ok(result.rows_affected() as i64)
 }
 
 /// 全量获取所有 prompt 记录
